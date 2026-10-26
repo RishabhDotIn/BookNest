@@ -1,0 +1,29 @@
+{
+  "name": "booknest",
+  "version": "1.0.0",
+  "description": "BookNest - Institutional Library Management System with Role-Based Access Control",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "test": "npm --prefix backend test",
+    "seed": "npm --prefix backend run seed",
+    "import:books": "node backend/scripts/import-kaggle-books.js --limit 10000",
+    "rebalance:inventory": "node backend/scripts/populate-realistic-inventory.js"
+  },
+  "keywords": [
+    "library",
+    "mern",
+    "rbac",
+    "apple-design",
+    "mongodb"
+  ],
+  "author": "",
+  "license": "ISC"
+}
+
