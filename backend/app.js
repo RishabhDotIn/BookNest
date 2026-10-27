@@ -1,3 +1,4 @@
+import authRoutes from './routes/auth.routes.js';
 import express from 'express';
 import cors from 'cors';
 import { ENV } from './config/env.js';
@@ -40,6 +41,9 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// Mount API Routes
+app.use('/api/auth', authRoutes);
 
 app.use('/api/*', (req, res) => {
   res.status(404).json({
