@@ -1,3 +1,4 @@
+import bookRoutes from './routes/book.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import express from 'express';
 import cors from 'cors';
@@ -44,6 +45,7 @@ app.get('/api/health', (req, res) => {
 
 // Mount API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/books', bookRoutes);
 
 app.use('/api/*', (req, res) => {
   res.status(404).json({
