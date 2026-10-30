@@ -4,6 +4,8 @@ import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { GlassNavbar } from './components/layout/GlassNavbar';
 import { Footer } from './components/layout/Footer';
+import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
 
 export function App() {
   useEffect(() => {
@@ -21,6 +23,8 @@ export function App() {
             <main className="flex-1">
               <Routes>
                 <Route path="/" element={<div className="p-8 text-center">BookNest System Initialized</div>} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </main>
