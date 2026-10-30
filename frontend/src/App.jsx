@@ -1,0 +1,33 @@
+import React, { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
+import { GlassNavbar } from './components/layout/GlassNavbar';
+import { Footer } from './components/layout/Footer';
+
+export function App() {
+  useEffect(() => {
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.classList.remove('dark');
+    localStorage.removeItem('booknest_theme');
+  }, []);
+
+  return (
+    <BrowserRouter>
+      <ToastProvider>
+        <AuthProvider>
+          <div className="min-h-screen flex flex-col justify-between bg-bg-secondary text-label-primary">
+            <GlassNavbar />
+            <main className="flex-1">
+              <Routes>
+                <Route path="/" element={<div className="p-8 text-center">BookNest System Initialized</div>} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </main>
+            <Footer />
+          </div>
+        </AuthProvider>
+      </ToastProvider>
+    </BrowserRouter>
+  );
+}
