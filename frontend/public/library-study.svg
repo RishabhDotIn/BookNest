@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Warm Study Room Ambient Gradient -->
+    <linearGradient id="studyAmbience" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FCFAF6" />
+      <stop offset="40%" stop-color="#F6EFE3" />
+      <stop offset="80%" stop-color="#EEDFC9" />
+      <stop offset="100%" stop-color="#DFCEB2" />
+    </linearGradient>
+
+    <!-- Sunlit Window Glow from Left -->
+    <radialGradient id="deskSunlight" cx="25%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9" />
+      <stop offset="50%" stop-color="#FFFDF5" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#F5EBDD" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Rich Walnut & Oak Wood Shelving Gradients -->
+    <linearGradient id="walnutWood" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#784B28" />
+      <stop offset="50%" stop-color="#5C3415" />
+      <stop offset="100%" stop-color="#3D200A" />
+    </linearGradient>
+
+    <linearGradient id="woodShelf" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8C5C33" />
+      <stop offset="100%" stop-color="#5A3515" />
+    </linearGradient>
+
+    <linearGradient id="deskSurface" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#DEC0A5" />
+      <stop offset="35%" stop-color="#C29B75" />
+      <stop offset="100%" stop-color="#8F623B" />
+    </linearGradient>
+
+    <!-- Soft Depth Blur Filters -->
+    <filter id="distantBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
+    <filter id="softDepth" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="3.5" />
+    </filter>
+    <filter id="bookShadowFilter" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" />
+    </filter>
+
+    <!-- Plant Gradients -->
+    <linearGradient id="plantLeaf1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4F772D" />
+      <stop offset="100%" stop-color="#1B3811" />
+    </linearGradient>
+    <linearGradient id="plantLeaf2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#606C38" />
+      <stop offset="100%" stop-color="#283618" />
+    </linearGradient>
+  </defs>
+
+  <!-- Ambient Base Background -->
+  <rect width="800" height="900" fill="url(#studyAmbience)" />
+
+  <!-- Out-of-Focus Background Shelving on Far Right -->
+  <g filter="url(#distantBlur)" opacity="0.65">
+    <rect x="500" y="0" width="300" height="700" fill="#9C6644" opacity="0.5" />
+    <rect x="500" y="120" width="300" height="20" fill="#582F0E" opacity="0.7" />
+    <rect x="500" y="260" width="300" height="20" fill="#582F0E" opacity="0.7" />
+    <rect x="500" y="400" width="300" height="20" fill="#582F0E" opacity="0.7" />
+
+    <!-- Distant Books Row 1 -->
+    <rect x="520" y="30" width="26" height="90" fill="#1D3557" />
+    <rect x="550" y="20" width="32" height="100" fill="#991B1B" />
+    <rect x="586" y="35" width="28" height="85" fill="#B45309" />
+    <rect x="618" y="25" width="36" height="95" fill="#1E3A8A" />
+    <rect x="658" y="15" width="38" height="105" fill="#15803D" />
+    <rect x="700" y="30" width="30" height="90" fill="#6B21A8" />
+
+    <!-- Distant Books Row 2 -->
+    <rect x="515" y="165" width="30" height="95" fill="#D97706" />
+    <rect x="549" y="150" width="28" height="110" fill="#1E40AF" />
+    <rect x="581" y="170" width="35" height="90" fill="#047857" />
+    <rect x="620" y="155" width="32" height="105" fill="#991B1B" />
+    <rect x="656" y="160" width="26" height="100" fill="#374151" />
+    <rect x="686" y="168" width="40" height="92" fill="#D97706" />
+  </g>
+
+  <!-- Foreground Rich Oak Bookshelf on Right Edge -->
+  <g filter="url(#softDepth)">
+    <!-- Upright Panel -->
+    <rect x="560" y="-10" width="26" height="660" fill="url(#walnutWood)" rx="3" />
+    <!-- Shelves -->
+    <rect x="560" y="230" width="240" height="26" fill="url(#woodShelf)" rx="2" />
+    <rect x="560" y="420" width="240" height="26" fill="url(#woodShelf)" rx="2" />
+
+    <!-- Hardcover Books on Middle Shelf (Rich library spines) -->
+    <rect x="590" y="260" width="36" height="160" fill="#1E3A8A" rx="3" />
+    <rect x="630" y="245" width="40" height="175" fill="#991B1B" rx="3" />
+    <rect x="674" y="268" width="32" height="152" fill="#166534" rx="3" />
+    <rect x="710" y="250" width="44" height="170" fill="#B45309" rx="3" />
+    <rect x="758" y="255" width="38" height="165" fill="#312E81" rx="3" />
+
+    <!-- Gold Foil Details on Hardcovers -->
+    <line x1="594" y1="290" x2="622" y2="290" stroke="#FDE68A" stroke-width="2.5" opacity="0.9" />
+    <line x1="594" y1="300" x2="622" y2="300" stroke="#FDE68A" stroke-width="1.5" opacity="0.9" />
+    <line x1="635" y1="275" x2="665" y2="275" stroke="#FEF3C7" stroke-width="3" opacity="0.9" />
+    <line x1="715" y1="285" x2="749" y2="285" stroke="#FDE68A" stroke-width="2.5" opacity="0.9" />
+    <line x1="763" y1="290" x2="791" y2="290" stroke="#FEF3C7" stroke-width="2" opacity="0.9" />
+  </g>
+
+  <!-- Foreground Desk Surface in Lower Half -->
+  <g>
+    <!-- Desk Top Plane -->
+    <polygon points="260,650 800,620 800,900 260,900" fill="url(#deskSurface)" opacity="0.98" />
+    <!-- Desk Front Edge Bevel Highlight -->
+    <line x1="260" y1="650" x2="800" y2="620" stroke="#FFF7ED" stroke-width="3.5" opacity="0.75" />
+    <polygon points="260,650 800,620 800,642 260,672" fill="#6B4226" opacity="0.6" />
+  </g>
+
+  <!-- Stack of Hardcover Books on Desk (Matches Reference Image) -->
+  <g transform="translate(390, 580)">
+    <!-- Shadow under books -->
+    <ellipse cx="140" cy="195" rx="130" ry="16" fill="#1C1008" opacity="0.35" filter="url(#bookShadowFilter)" />
+
+    <!-- Book 1: Large Base Volume (Rich Deep Navy) -->
+    <g transform="translate(0, 140)">
+      <rect x="0" y="0" width="260" height="46" rx="4" fill="#0F172A" />
+      <rect x="22" y="5" width="234" height="36" rx="2" fill="#FDFBF7" />
+      <line x1="26" y1="16" x2="250" y2="16" stroke="#E2D9C8" stroke-width="1.2" />
+      <line x1="26" y1="26" x2="250" y2="26" stroke="#E2D9C8" stroke-width="1.2" />
+      <!-- Dark Blue Spine -->
+      <rect x="0" y="0" width="24" height="46" rx="4" fill="#1E3A8A" />
+      <line x1="6" y1="12" x2="18" y2="12" stroke="#FBBF24" stroke-width="2" />
+      <line x1="6" y1="34" x2="18" y2="34" stroke="#FBBF24" stroke-width="2" />
+    </g>
+
+    <!-- Book 2: Second Volume (Warm Crimson / Terracotta) -->
+    <g transform="translate(18, 98)">
+      <rect x="0" y="0" width="232" height="40" rx="4" fill="#7F1D1D" />
+      <rect x="20" y="5" width="208" height="30" rx="2" fill="#FAF6EE" />
+      <line x1="24" y1="15" x2="224" y2="15" stroke="#E5DEC9" stroke-width="1" />
+      <line x1="24" y1="24" x2="224" y2="24" stroke="#E5DEC9" stroke-width="1" />
+      <!-- Crimson Spine -->
+      <rect x="0" y="0" width="22" height="40" rx="4" fill="#991B1B" />
+      <line x1="5" y1="10" x2="17" y2="10" stroke="#FDE68A" stroke-width="2" />
+    </g>
+
+    <!-- Book 3: Third Volume (Gold / Honey Leather) -->
+    <g transform="translate(32, 60)">
+      <rect x="0" y="0" width="210" height="36" rx="4" fill="#78350F" />
+      <rect x="18" y="4" width="188" height="28" rx="2" fill="#FFFDF8" />
+      <line x1="22" y1="14" x2="202" y2="14" stroke="#E5DEC9" stroke-width="1" />
+      <line x1="22" y1="22" x2="202" y2="22" stroke="#E5DEC9" stroke-width="1" />
+      <!-- Honey Spine -->
+      <rect x="0" y="0" width="20" height="36" rx="4" fill="#B45309" />
+      <line x1="5" y1="9" x2="15" y2="9" stroke="#FEF3C7" stroke-width="1.8" />
+    </g>
+
+    <!-- Book 4: Top Volume (Royal Blue Hardcover) -->
+    <g transform="translate(46, 26)">
+      <rect x="0" y="0" width="188" height="32" rx="4" fill="#1E1B4B" />
+      <rect x="16" y="4" width="168" height="24" rx="2" fill="#FFFFFF" />
+      <line x1="20" y1="12" x2="180" y2="12" stroke="#E2E8F0" stroke-width="1" />
+      <!-- Royal Blue Spine -->
+      <rect x="0" y="0" width="18" height="32" rx="4" fill="#2563EB" />
+    </g>
+  </g>
+
+  <!-- Green Plant in Ceramic Pot on Desk Next to Books -->
+  <g transform="translate(330, 480)">
+    <!-- Shadow under pot -->
+    <ellipse cx="45" cy="180" rx="30" ry="8" fill="#1C1008" opacity="0.3" filter="url(#bookShadowFilter)" />
+    <!-- White Ceramic Planter Pot -->
+    <path d="M 22,125 L 68,125 L 62,176 L 28,176 Z" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2" />
+    <ellipse cx="45" cy="125" rx="23" ry="7" fill="#E2E8F0" />
+    <ellipse cx="45" cy="127" rx="20" ry="6" fill="#3E2723" />
+
+    <!-- Lush Foliage Leaves -->
+    <path d="M 45,125 C 32,80 5,70 0,90 C -5,110 22,118 45,125 Z" fill="url(#plantLeaf1)" />
+    <path d="M 45,125 C 58,70 88,62 95,82 C 102,102 72,115 45,125 Z" fill="url(#plantLeaf2)" />
+    <path d="M 45,125 C 40,50 22,25 10,40 C -2,55 28,90 45,125 Z" fill="url(#plantLeaf1)" />
+    <path d="M 45,125 C 52,40 78,18 90,32 C 102,48 70,85 45,125 Z" fill="url(#plantLeaf2)" />
+    <path d="M 45,125 C 46,30 38,5 48,0 C 58,-5 65,30 45,125 Z" fill="url(#plantLeaf1)" />
+    <!-- New Sprout -->
+    <path d="M 45,125 C 35,95 20,85 22,78 C 25,72 38,88 45,125 Z" fill="#74C69D" />
+  </g>
+
+  <!-- Sunlit Window Radiance Overlay -->
+  <rect width="800" height="900" fill="url(#deskSunlight)" pointer-events="none" />
+
+  <!-- Left Side Atmospheric Scrim to Ensure 100% Typography Contrast -->
+  <defs>
+    <linearGradient id="textProtectiveScrim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FCFAF7" stop-opacity="0.98" />
+      <stop offset="38%" stop-color="#FAF7F2" stop-opacity="0.94" />
+      <stop offset="65%" stop-color="#FAF7F2" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#FAF7F2" stop-opacity="0.1" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="900" fill="url(#textProtectiveScrim)" pointer-events="none" />
+</svg>

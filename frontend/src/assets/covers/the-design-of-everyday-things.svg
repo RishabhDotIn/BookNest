@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" width="100%" height="100%">
+  <defs>
+    <linearGradient id="yellowBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FCD34D" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+
+  <!-- Warm Mustard Yellow Cover -->
+  <rect width="400" height="560" fill="url(#yellowBg)" rx="6" />
+
+  <!-- Natural Left Spine Shadow -->
+  <rect width="18" height="560" fill="#78350F" opacity="0.25" />
+  <line x1="18" y1="0" x2="18" y2="560" stroke="#B45309" stroke-width="0.5" />
+
+  <!-- Author at top -->
+  <text x="200" y="55" fill="#78350F" font-family="Georgia, serif" font-size="14" font-weight="600" text-anchor="middle" letter-spacing="1">REVISED &amp; EXPANDED EDITION</text>
+
+  <!-- Title in distinctive serif block layout -->
+  <g fill="#1F2937" font-family="Georgia, serif" font-weight="900" text-anchor="middle">
+    <text x="200" y="105" font-size="28" letter-spacing="4">THE</text>
+    <text x="200" y="145" font-size="34" letter-spacing="3">DESIGN</text>
+    <text x="200" y="175" font-size="18" font-style="italic" font-weight="normal" letter-spacing="2">of</text>
+    <text x="200" y="215" font-size="32" letter-spacing="2">EVERYDAY</text>
+    <text x="200" y="255" font-size="34" letter-spacing="3">THINGS</text>
+  </g>
+
+  <!-- Red Impossible Coffeepot / Teapot Illustration (Spout curves back into handle) -->
+  <g transform="translate(145, 290)">
+    <!-- Teapot Body -->
+    <path d="M 25 150 C 20 80, 45 40, 55 40 L 55 20 L 50 15 L 60 15 L 55 0 L 55 20 L 55 40 C 65 40, 90 80, 85 150 Z" fill="#DC2626" />
+    <!-- Teapot Base -->
+    <ellipse cx="55" cy="150" rx="32" ry="10" fill="#991B1B" />
+    <ellipse cx="55" cy="146" rx="30" ry="8" fill="#DC2626" />
+    
+    <!-- Spout (curves backwards over the lid towards handle) -->
+    <path d="M 28 85 C -15 60, -10 10, 25 15 C 35 17, 30 25, 22 22 C -2 18, -4 55, 30 75 Z" fill="#DC2626" />
+    
+    <!-- Handle on right -->
+    <path d="M 82 50 C 130 50, 130 135, 82 140 C 78 140, 78 132, 82 132 C 120 128, 120 60, 82 58 Z" fill="#DC2626" />
+  </g>
+
+  <!-- Author Name at bottom -->
+  <text x="200" y="505" fill="#1F2937" font-family="Georgia, serif" font-size="26" font-weight="700" text-anchor="middle">Don Norman</text>
+  <text x="200" y="530" fill="#78350F" font-family="-apple-system, sans-serif" font-size="11" font-weight="600" text-anchor="middle" letter-spacing="1">BASIC BOOKS</text>
+</svg>
+

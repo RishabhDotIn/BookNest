@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 520" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Warm Ambient Atmosphere Linear Gradients -->
+    <linearGradient id="warmSky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDFBF7" />
+      <stop offset="40%" stop-color="#F5EFE6" />
+      <stop offset="75%" stop-color="#ECE5DA" />
+      <stop offset="100%" stop-color="#F8FAFC" />
+    </linearGradient>
+
+    <!-- Sunlit Window Glow -->
+    <radialGradient id="sunGlow" cx="75%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#FFFDF5" stop-opacity="0.9" />
+      <stop offset="45%" stop-color="#FBF4E6" stop-opacity="0.6" />
+      <stop offset="85%" stop-color="#ECE5DA" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#F8FAFC" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Wood Trim Accent Gradient -->
+    <linearGradient id="warmWood" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#DFD2BF" />
+      <stop offset="100%" stop-color="#CBBCA5" />
+    </linearGradient>
+
+    <!-- Plant Leaf Gradients -->
+    <linearGradient id="leafGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4F772D" />
+      <stop offset="100%" stop-color="#2D4A1D" />
+    </linearGradient>
+    <linearGradient id="leafGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6B9080" />
+      <stop offset="100%" stop-color="#3A5A40" />
+    </linearGradient>
+
+    <!-- Soft Depth Blur Filters -->
+    <filter id="softAmbientBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="35" />
+    </filter>
+    <filter id="windowBlur" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="15" />
+    </filter>
+  </defs>
+
+  <!-- Ambient Base Fill -->
+  <rect width="1600" height="520" fill="url(#warmSky)" />
+
+  <!-- Sunlit Window Aperture on Right (soft blurred architecture) -->
+  <g filter="url(#windowBlur)">
+    <!-- Window Light Panes -->
+    <rect x="950" y="-40" width="220" height="480" fill="#FFFFFF" opacity="0.65" rx="6" />
+    <rect x="1200" y="-40" width="220" height="480" fill="#FFFFFF" opacity="0.75" rx="6" />
+    <rect x="1450" y="-40" width="200" height="480" fill="#FFFFFF" opacity="0.7" rx="6" />
+
+    <!-- Architectural Beams & Mullions -->
+    <rect x="920" y="0" width="18" height="480" fill="url(#warmWood)" opacity="0.4" />
+    <rect x="1180" y="0" width="16" height="480" fill="url(#warmWood)" opacity="0.4" />
+    <rect x="1430" y="0" width="16" height="480" fill="url(#warmWood)" opacity="0.4" />
+    <rect x="900" y="240" width="700" height="14" fill="url(#warmWood)" opacity="0.3" />
+  </g>
+
+  <!-- Warm Library Interior Depth Blobs -->
+  <g filter="url(#softAmbientBlur)">
+    <!-- Left soft study warmth -->
+    <circle cx="280" cy="180" r="320" fill="#F3ECE2" opacity="0.8" />
+    <circle cx="150" cy="100" r="220" fill="#E8DEC8" opacity="0.5" />
+    <!-- Center sunlight radiance -->
+    <circle cx="850" cy="160" r="400" fill="url(#sunGlow)" />
+    <!-- Far right daylight flood -->
+    <circle cx="1380" cy="140" r="340" fill="#FFFFFF" opacity="0.7" />
+  </g>
+
+  <!-- Architectural Library Shelving Silhouette in Background (Soft, Out-of-Focus) -->
+  <g opacity="0.25" filter="url(#windowBlur)">
+    <rect x="100" y="60" width="450" height="240" fill="#D3C7B5" rx="4" />
+    <!-- Bookshelf horizontal lines -->
+    <line x1="100" y1="120" x2="550" y2="120" stroke="#FAF7F2" stroke-width="4" />
+    <line x1="100" y1="180" x2="550" y2="180" stroke="#FAF7F2" stroke-width="4" />
+    <line x1="100" y1="240" x2="550" y2="240" stroke="#FAF7F2" stroke-width="4" />
+  </g>
+
+  <!-- Indoor Monstera / Potted Plant on Upper Right (matches reference image) -->
+  <g transform="translate(1360, -30)" filter="url(#windowBlur)">
+    <!-- Stem 1 -->
+    <path d="M 120 280 C 130 180, 160 120, 180 60" stroke="#2D4A1D" stroke-width="6" fill="none" opacity="0.6" />
+    <!-- Large Monstera Leaf 1 -->
+    <path d="M 180 60 C 220 20, 290 40, 270 120 C 250 180, 200 160, 180 60 Z" fill="url(#leafGrad1)" opacity="0.75" />
+    <!-- Monstera Leaf 2 -->
+    <path d="M 140 140 C 90 90, 60 130, 80 200 C 100 240, 150 210, 140 140 Z" fill="url(#leafGrad2)" opacity="0.7" />
+    <!-- Monstera Leaf 3 (overlapping front) -->
+    <path d="M 170 180 C 220 150, 260 210, 220 270 C 180 300, 150 250, 170 180 Z" fill="url(#leafGrad1)" opacity="0.8" />
+    <!-- Leaf 4 top right -->
+    <path d="M 230 40 C 280 -10, 320 30, 290 80 C 260 110, 220 80, 230 40 Z" fill="url(#leafGrad2)" opacity="0.65" />
+  </g>
+
+  <!-- Clean Bottom Gradient Blend into Pure White Canvas -->
+  <rect x="0" y="320" width="1600" height="200" fill="url(#bottomFade)" />
+  <defs>
+    <linearGradient id="bottomFade" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" stop-opacity="0" />
+      <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1" />
+    </linearGradient>
+  </defs>
+</svg>
+
