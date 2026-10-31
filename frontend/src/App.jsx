@@ -6,6 +6,8 @@ import { GlassNavbar } from './components/layout/GlassNavbar';
 import { Footer } from './components/layout/Footer';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { CataloguePage } from './pages/CataloguePage';
+import { BookDetailPage } from './pages/BookDetailPage';
 
 export function App() {
   useEffect(() => {
@@ -23,6 +25,8 @@ export function App() {
             <main className="flex-1">
               <Routes>
                 <Route path="/" element={<div className="p-8 text-center">BookNest System Initialized</div>} />
+                <Route path="/catalogue" element={<CataloguePage />} />
+                <Route path="/books/:id" element={<BookDetailPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
