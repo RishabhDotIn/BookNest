@@ -4,10 +4,13 @@ import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { GlassNavbar } from './components/layout/GlassNavbar';
 import { Footer } from './components/layout/Footer';
+import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { CataloguePage } from './pages/CataloguePage';
 import { BookDetailPage } from './pages/BookDetailPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { MemberDashboardPage } from './pages/MemberDashboardPage';
 
 export function App() {
   useEffect(() => {
@@ -29,6 +32,8 @@ export function App() {
                 <Route path="/books/:id" element={<BookDetailPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
+                <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['member', 'librarian', 'admin']}><DashboardPage /></ProtectedRoute>} />
+                <Route path="/member/dashboard" element={<ProtectedRoute allowedRoles={['member', 'librarian', 'admin']}><MemberDashboardPage /></ProtectedRoute>} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </main>
