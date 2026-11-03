@@ -11,6 +11,10 @@ import { CataloguePage } from './pages/CataloguePage';
 import { BookDetailPage } from './pages/BookDetailPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { MemberDashboardPage } from './pages/MemberDashboardPage';
+import { LibrarianDashboardPage } from './pages/LibrarianDashboardPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { ManageBooksPage } from './pages/ManageBooksPage';
+import { BookFormPage } from './pages/BookFormPage';
 
 export function App() {
   useEffect(() => {
@@ -34,6 +38,11 @@ export function App() {
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['member', 'librarian', 'admin']}><DashboardPage /></ProtectedRoute>} />
                 <Route path="/member/dashboard" element={<ProtectedRoute allowedRoles={['member', 'librarian', 'admin']}><MemberDashboardPage /></ProtectedRoute>} />
+                <Route path="/librarian/dashboard" element={<ProtectedRoute allowedRoles={['librarian', 'admin']}><LibrarianDashboardPage /></ProtectedRoute>} />
+                <Route path="/librarian/books" element={<ProtectedRoute allowedRoles={['librarian', 'admin']}><ManageBooksPage /></ProtectedRoute>} />
+                <Route path="/librarian/books/new" element={<ProtectedRoute allowedRoles={['librarian', 'admin']}><BookFormPage /></ProtectedRoute>} />
+                <Route path="/librarian/books/:id/edit" element={<ProtectedRoute allowedRoles={['librarian', 'admin']}><BookFormPage /></ProtectedRoute>} />
+                <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboardPage /></ProtectedRoute>} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </main>
