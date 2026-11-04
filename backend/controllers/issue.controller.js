@@ -1,0 +1,307 @@
+﻿import mongoose from 'mongoose';
+import { IssueRecord } from '../models/IssueRecord.js';
+import { Book } from '../models/Book.js';
+import { User } from '../models/User.js';
+import { Reservation } from '../models/Reservation.js';
+
+const MAX_BORROW_CAP = 3;
+const MAX_RENEW_COUNT = 2;
+const DEFAULT_LOAN_DAYS = 14;
+const DAILY_FINE_RATE = Number(process.env.DAILY_FINE_RATE) || 5;
+
+/**
+ * Issue a book to a library member
+ * Guard: librarian, admin
+ * Enforces borrowing caps, member verification, and atomic inventory decrement
+ */
+export const issueBook = async (req, res, next) => {
+  const session = await mongoose.startSession();
+  try {
+    const { bookId, userId, memberId, dueDays = DEFAULT_LOAN_DAYS } = req.body;
+
+    // 1. Resolve Target User
+    let targetUser;
+    if (userId) {
+      if (!mongoose.Types.ObjectId.isValid(userId)) {
+        return res.status(400).json({
+          success: false,
+          error: { code: 'INVALID_ID', message: 'Valid user ID is required' },
+        });
+      }
+      targetUser = await User.findById(userId);
+    } else if (memberId) {
+      targetUser = await User.findOne({ memberId: memberId.trim().toUpperCase() });
+    }
+
+    if (!targetUser) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'USER_NOT_FOUND', message: 'Member account not found' },
+      });
+    }
+
+    if (!targetUser.isActive) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'ACCOUNT_SUSPENDED', message: 'Member account is currently suspended' },
+      });
+    }
+
+    // 2. Resolve Target Book
+    if (!bookId || !mongoose.Types.ObjectId.isValid(bookId)) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'INVALID_ID', message: 'Valid book ID is required' },
+      });
+    }
+
+    const book = await Book.findById(bookId);
+    if (!book) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'BOOK_NOT_FOUND', message: 'Requested book not found in catalogue' },
+      });
+    }
+
+    // 3. Enforce Per-Member Borrowing Cap
+    const activeLoansCount = await IssueRecord.countDocuments({
+      userId: targetUser._id,
+      status: { $in: ['active', 'overdue'] },
+    });
+
+    if (activeLoansCount >= MAX_BORROW_CAP) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'BORROW_CAP_EXCEEDED',
+          message: `Member has reached the maximum borrowing limit (${MAX_BORROW_CAP} active books).`,
+        },
+      });
+    }
+
+    // 4. Prevent Duplicate Loan of Same Title
+    const existingLoan = await IssueRecord.findOne({
+      userId: targetUser._id,
+      bookId: book._id,
+      status: { $in: ['active', 'overdue'] },
+    });
+
+    if (existingLoan) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'DUPLICATE_LOAN',
+          message: 'Member already has an active loan for this book.',
+        },
+      });
+    }
+
+    // 5. Execute Atomic Conditional Decrement within Transaction
+    let createdIssue;
+    await session.withTransaction(async () => {
+      // Atomic find and decrement - only succeeds if availableCopies > 0
+      const updatedBook = await Book.findOneAndUpdate(
+        { _id: book._id, availableCopies: { $gt: 0 } },
+        { $inc: { availableCopies: -1 } },
+        { session, new: true }
+      );
+
+      if (!updatedBook) {
+        const error = new Error('No physical copies currently available for issue.');
+        error.code = 'OUT_OF_STOCK';
+        error.status = 409;
+        throw error;
+      }
+
+      const dueAtDate = new Date(Date.now() + Math.max(1, Number(dueDays)) * 86400000);
+
+      const [record] = await IssueRecord.create(
+        [
+          {
+            bookId: updatedBook._id,
+            userId: targetUser._id,
+            issuedAt: new Date(),
+            dueAt: dueAtDate,
+            status: 'active',
+          },
+        ],
+        { session }
+      );
+
+      // If user had an active reservation for this book, mark it fulfilled and re-index queue
+      const existingRes = await Reservation.findOne({
+        bookId: updatedBook._id,
+        userId: targetUser._id,
+        status: { $in: ['waiting', 'notified'] },
+      }).session(session);
+
+      if (existingRes) {
+        const oldPos = existingRes.position;
+        existingRes.status = 'fulfilled';
+        await existingRes.save({ session });
+
+        await Reservation.updateMany(
+          {
+            bookId: updatedBook._id,
+            status: { $in: ['waiting', 'notified'] },
+            position: { $gt: oldPos },
+          },
+          { $inc: { position: -1 } },
+          { session }
+        );
+      }
+
+      createdIssue = record;
+    });
+
+    // Populate references for client response
+    const populated = await IssueRecord.findById(createdIssue._id)
+      .populate('bookId', 'title author isbn coverUrl shelfLocation')
+      .populate('userId', 'name email memberId');
+
+    return res.status(201).json({
+      success: true,
+      message: 'Book issued successfully.',
+      data: populated,
+    });
+  } catch (err) {
+    if (err.code === 'OUT_OF_STOCK') {
+      return res.status(409).json({
+        success: false,
+        error: { code: 'OUT_OF_STOCK', message: err.message },
+      });
+    }
+    next(err);
+  } finally {
+    session.endSession();
+  }
+};
+
+/**
+ * Return an issued book
+ * Guard: librarian, admin
+ * Calculates overdue fines, marks returnedAt, and atomically increments availableCopies
+ */
+export const getIssues = async (req, res, next) => {
+  try {
+    const { status, userId, bookId, page = 1, limit = 20 } = req.query;
+
+    const query = {};
+    if (status && ['active', 'returned', 'overdue'].includes(status)) {
+      query.status = status;
+    }
+    if (userId && mongoose.Types.ObjectId.isValid(userId)) {
+      query.userId = userId;
+    }
+    if (bookId && mongoose.Types.ObjectId.isValid(bookId)) {
+      query.bookId = bookId;
+    }
+
+    const pageNum = Math.max(1, parseInt(page, 10));
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
+    const skip = (pageNum - 1) * limitNum;
+
+    const [issues, total] = await Promise.all([
+      IssueRecord.find(query)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNum)
+        .populate('bookId', 'title author isbn coverUrl shelfLocation')
+        .populate('userId', 'name email memberId'),
+      IssueRecord.countDocuments(query),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        issues,
+        pagination: {
+          total,
+          page: pageNum,
+          limit: limitNum,
+          totalPages: Math.ceil(total / limitNum),
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * Get active loans, history, and outstanding balance for authenticated user
+ * Guard: authenticate
+ */
+export const getMyIssues = async (req, res, next) => {
+  try {
+    const issues = await IssueRecord.find({ userId: req.user._id })
+      .sort({ createdAt: -1 })
+      .populate('bookId', 'title author isbn coverUrl shelfLocation category');
+
+    const active = issues.filter((i) => i.status !== 'returned');
+    const returned = issues.filter((i) => i.status === 'returned');
+
+    // Calculate total unpaid fines
+    let totalUnpaidFine = 0;
+    let overdueCount = 0;
+    const now = new Date();
+
+    issues.forEach((i) => {
+      if (!i.finePaid) {
+        if (i.status === 'returned') {
+          totalUnpaidFine += i.fineAmount || 0;
+        } else if (now > i.dueAt) {
+          totalUnpaidFine += i.accruedFine || 0;
+          overdueCount += 1;
+        }
+      }
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        active,
+        history: returned,
+        totalActive: active.length,
+        totalHistory: returned.length,
+        totalUnpaidFine,
+        overdueCount,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * Get circulation statistics
+ * Guard: librarian, admin
+ */
+export const getCirculationStats = async (req, res, next) => {
+  try {
+    const now = new Date();
+    const [totalActive, totalReturned, overdueCount, unpaidFinesAgg] = await Promise.all([
+      IssueRecord.countDocuments({ status: 'active' }),
+      IssueRecord.countDocuments({ status: 'returned' }),
+      IssueRecord.countDocuments({ status: 'active', dueAt: { $lt: now } }),
+      IssueRecord.aggregate([
+        { $match: { finePaid: false, fineAmount: { $gt: 0 } } },
+        { $group: { _id: null, total: { $sum: '$fineAmount' } } },
+      ]),
+    ]);
+
+    const totalFinesRecorded = unpaidFinesAgg[0]?.total || 0;
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        activeLoans: totalActive,
+        returnedLoans: totalReturned,
+        overdueLoans: overdueCount,
+        totalUnpaidFines: totalFinesRecorded,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
