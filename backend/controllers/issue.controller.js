@@ -182,6 +182,75 @@ export const issueBook = async (req, res, next) => {
  * Guard: librarian, admin
  * Calculates overdue fines, marks returnedAt, and atomically increments availableCopies
  */
+export const renewBook = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'INVALID_ID', message: 'Valid issue record ID is required' },
+      });
+    }
+
+    const issue = await IssueRecord.findById(id);
+    if (!issue) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'ISSUE_NOT_FOUND', message: 'Circulation record not found' },
+      });
+    }
+
+    // Authorization: member can only renew their own loan
+    if (req.user.role === 'member' && issue.userId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: 'You can only renew your own book loans' },
+      });
+    }
+
+    if (issue.status === 'returned') {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'ALREADY_RETURNED', message: 'Cannot renew a book that has already been returned' },
+      });
+    }
+
+    if (issue.renewCount >= MAX_RENEW_COUNT) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'RENEW_LIMIT_REACHED',
+          message: `Maximum renewal limit (${MAX_RENEW_COUNT} renewals) reached for this loan.`,
+        },
+      });
+    }
+
+    // Extend due date by 14 days from current due date (or now, whichever is later)
+    const baseDate = issue.dueAt > new Date() ? issue.dueAt : new Date();
+    issue.dueAt = new Date(baseDate.getTime() + DEFAULT_LOAN_DAYS * 86400000);
+    issue.renewCount += 1;
+    issue.status = 'active';
+    await issue.save();
+
+    const populated = await IssueRecord.findById(issue._id)
+      .populate('bookId', 'title author isbn coverUrl shelfLocation')
+      .populate('userId', 'name email memberId');
+
+    return res.status(200).json({
+      success: true,
+      message: `Book loan renewed until ${issue.dueAt.toLocaleDateString()}. (Renewal ${issue.renewCount}/${MAX_RENEW_COUNT})`,
+      data: populated,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * Settle / Pay overdue fine
+ * Guard: librarian, admin
+ */
 export const getIssues = async (req, res, next) => {
   try {
     const { status, userId, bookId, page = 1, limit = 20 } = req.query;
