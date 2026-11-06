@@ -1,3 +1,4 @@
+import reservationRoutes from './routes/reservation.routes.js';
 import issueRoutes from './routes/issue.routes.js';
 import bookRoutes from './routes/book.routes.js';
 import authRoutes from './routes/auth.routes.js';
@@ -48,6 +49,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/books', bookRoutes);
 app.use('/api/issues', issueRoutes);
+app.use('/api/reservations', reservationRoutes);
 
 app.use('/api/*', (req, res) => {
   res.status(404).json({
