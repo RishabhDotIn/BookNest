@@ -162,6 +162,103 @@ export const createReservation = async (req, res, next) => {
  * Cancel an active reservation and re-index subsequent queue positions
  * Guard: protect (owner or librarian/admin)
  */
+export const cancelReservation = async (req, res, next) => {
+  const session = await mongoose.startSession();
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_ID',
+          message: 'A valid reservation record ID is required.',
+        },
+      });
+    }
+
+    const reservation = await Reservation.findById(id);
+    if (!reservation) {
+      return res.status(404).json({
+        success: false,
+        error: {
+          code: 'RESERVATION_NOT_FOUND',
+          message: 'Reservation record not found.',
+        },
+      });
+    }
+
+    const isOwner = reservation.userId.toString() === req.user._id.toString();
+    const isStaff = ['librarian', 'admin'].includes(req.user.role);
+
+    if (!isOwner && !isStaff) {
+      return res.status(403).json({
+        success: false,
+        error: {
+          code: 'FORBIDDEN',
+          message: 'You are not authorized to cancel this reservation.',
+        },
+      });
+    }
+
+    if (reservation.status === 'cancelled') {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'ALREADY_CANCELLED',
+          message: 'This reservation has already been cancelled.',
+        },
+      });
+    }
+
+    if (reservation.status === 'fulfilled') {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'ALREADY_FULFILLED',
+          message: 'Fulfilled reservations cannot be cancelled.',
+        },
+      });
+    }
+
+    const oldPosition = reservation.position;
+    const targetBookId = reservation.bookId;
+
+    await session.withTransaction(async () => {
+      reservation.status = 'cancelled';
+      await reservation.save({ session });
+
+      // Re-index subsequent active reservations so queue has no gaps
+      await Reservation.updateMany(
+        {
+          bookId: targetBookId,
+          status: { $in: ['waiting', 'notified'] },
+          position: { $gt: oldPosition },
+        },
+        { $inc: { position: -1 } },
+        { session }
+      );
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Reservation cancelled successfully. Queue positions have been re-indexed.',
+      data: {
+        id: reservation._id,
+        status: 'cancelled',
+      },
+    });
+  } catch (err) {
+    next(err);
+  } finally {
+    session.endSession();
+  }
+};
+
+/**
+ * Get reservations for currently authenticated member
+ * Guard: protect
+ */
 export const getMyReservations = async (req, res, next) => {
   try {
     const reservations = await Reservation.find({ userId: req.user._id })
