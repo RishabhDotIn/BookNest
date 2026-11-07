@@ -182,6 +182,108 @@ export const issueBook = async (req, res, next) => {
  * Guard: librarian, admin
  * Calculates overdue fines, marks returnedAt, and atomically increments availableCopies
  */
+export const returnBook = async (req, res, next) => {
+  const session = await mongoose.startSession();
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'INVALID_ID', message: 'Valid issue record ID is required' },
+      });
+    }
+
+    const issue = await IssueRecord.findById(id);
+    if (!issue) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'ISSUE_NOT_FOUND', message: 'Circulation record not found' },
+      });
+    }
+
+    if (issue.status === 'returned') {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'ALREADY_RETURNED', message: 'This book has already been marked as returned.' },
+      });
+    }
+
+    const returnedAt = new Date();
+    let fineAmount = 0;
+
+    // Server-side overdue date math
+    if (returnedAt > issue.dueAt) {
+      const overdueDays = Math.max(1, Math.floor((returnedAt.getTime() - issue.dueAt.getTime()) / 86400000));
+      fineAmount = overdueDays * DAILY_FINE_RATE;
+    }
+
+    let notifiedReservation = null;
+
+    await session.withTransaction(async () => {
+      // 1. Atomically return copy to inventory
+      await Book.findByIdAndUpdate(
+        issue.bookId,
+        { $inc: { availableCopies: 1 } },
+        { session }
+      );
+
+      // 2. Mark issue record as returned
+      issue.returnedAt = returnedAt;
+      issue.status = 'returned';
+      issue.fineAmount = fineAmount;
+      await issue.save({ session });
+
+      // 3. FIFO Reservation Queue Notification
+      const nextInQueue = await Reservation.findOne({
+        bookId: issue.bookId,
+        status: 'waiting',
+      })
+        .sort({ position: 1 })
+        .session(session);
+
+      if (nextInQueue) {
+        nextInQueue.status = 'notified';
+        nextInQueue.notifiedAt = new Date();
+        nextInQueue.expiresAt = new Date(Date.now() + 48 * 3600000); // 48-hour pickup window
+        await nextInQueue.save({ session });
+        notifiedReservation = nextInQueue;
+      }
+    });
+
+    const populated = await IssueRecord.findById(issue._id)
+      .populate('bookId', 'title author isbn coverUrl shelfLocation')
+      .populate('userId', 'name email memberId');
+
+    return res.status(200).json({
+      success: true,
+      message: fineAmount > 0
+        ? `Book returned with late fee of ₹${fineAmount}.`
+        : 'Book returned successfully on time.',
+      data: {
+        issue: populated,
+        fineAmount,
+        isOverdue: fineAmount > 0,
+        reservationNotified: notifiedReservation
+          ? {
+              id: notifiedReservation._id,
+              userId: notifiedReservation.userId,
+              expiresAt: notifiedReservation.expiresAt,
+            }
+          : null,
+      },
+    });
+  } catch (err) {
+    next(err);
+  } finally {
+    session.endSession();
+  }
+};
+
+/**
+ * Renew an active book loan
+ * Guard: member (own loan), librarian, admin
+ */
 export const renewBook = async (req, res, next) => {
   try {
     const { id } = req.params;

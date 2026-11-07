@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   issueBook,
+  returnBook,
   renewBook,
   getIssues,
   getMyIssues,
@@ -16,5 +17,6 @@ router.patch('/:id/renew', authenticate, renewBook);
 router.get('/stats', authenticate, requireRole(['librarian', 'admin']), getCirculationStats);
 router.get('/', authenticate, requireRole(['librarian', 'admin']), getIssues);
 router.post('/', authenticate, requireRole(['librarian', 'admin']), issueBook);
+router.patch('/:id/return', authenticate, requireRole(['librarian', 'admin']), returnBook);
 
 export default router;
