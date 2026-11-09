@@ -353,6 +353,67 @@ export const renewBook = async (req, res, next) => {
  * Settle / Pay overdue fine
  * Guard: librarian, admin
  */
+export const getOverdueIssues = async (req, res, next) => {
+  try {
+    const now = new Date();
+
+    // Query both actively overdue loans and returned loans with unpaid fines
+    const query = {
+      $or: [
+        { status: 'active', dueAt: { $lt: now } },
+        { status: 'returned', fineAmount: { $gt: 0 }, finePaid: false },
+      ],
+    };
+
+    const overdueRecords = await IssueRecord.find(query)
+      .sort({ dueAt: 1 })
+      .populate('bookId', 'title author isbn coverUrl shelfLocation')
+      .populate('userId', 'name email memberId');
+
+    let totalAccruedFineAmount = 0;
+    const formatted = overdueRecords.map((rec) => {
+      const isReturned = rec.status === 'returned';
+      const referenceDate = isReturned ? rec.returnedAt : now;
+      const overdueMs = Math.max(0, referenceDate.getTime() - rec.dueAt.getTime());
+      const daysOverdue = Math.max(1, Math.floor(overdueMs / 86400000));
+      const fineToPay = isReturned ? rec.fineAmount : rec.accruedFine;
+
+      if (!rec.finePaid) {
+        totalAccruedFineAmount += fineToPay;
+      }
+
+      return {
+        _id: rec._id,
+        book: rec.bookId,
+        member: rec.userId,
+        issuedAt: rec.issuedAt,
+        dueAt: rec.dueAt,
+        returnedAt: rec.returnedAt,
+        status: rec.status,
+        daysOverdue,
+        fineAmount: fineToPay,
+        finePaid: rec.finePaid,
+        receiptId: rec.receiptId,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        records: formatted,
+        totalOverdue: formatted.length,
+        totalUnpaidFines: totalAccruedFineAmount,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * List all circulation records with filtering & pagination
+ * Guard: librarian, admin
+ */
 export const getIssues = async (req, res, next) => {
   try {
     const { status, userId, bookId, page = 1, limit = 20 } = req.query;
