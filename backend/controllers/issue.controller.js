@@ -353,6 +353,89 @@ export const renewBook = async (req, res, next) => {
  * Settle / Pay overdue fine
  * Guard: librarian, admin
  */
+export const payFine = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { paymentMethod = 'cash' } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'INVALID_ID', message: 'Valid issue record ID is required' },
+      });
+    }
+
+    const issue = await IssueRecord.findById(id)
+      .populate('bookId', 'title author isbn')
+      .populate('userId', 'name email memberId');
+
+    if (!issue) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'ISSUE_NOT_FOUND', message: 'Circulation record not found' },
+      });
+    }
+
+    if (issue.finePaid) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'ALREADY_PAID',
+          message: `Fine for this loan has already been settled on ${issue.paidAt ? new Date(issue.paidAt).toLocaleDateString() : 'record'}.`,
+        },
+      });
+    }
+
+    // Determine outstanding fine amount
+    let outstandingFine = issue.fineAmount;
+    if (issue.status !== 'returned' && new Date() > issue.dueAt) {
+      outstandingFine = issue.accruedFine;
+      issue.fineAmount = outstandingFine;
+    }
+
+    if (outstandingFine <= 0) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'NO_FINE_DUE', message: 'No late fee or fine is due on this loan.' },
+      });
+    }
+
+    // Generate unique verifiable institutional receipt ID
+    const receiptNumber = Math.floor(100000 + Math.random() * 900000);
+    const receiptId = `REC-${new Date().getFullYear()}-${receiptNumber}`;
+
+    issue.finePaid = true;
+    issue.paidAt = new Date();
+    issue.paymentMethod = ['cash', 'upi', 'card', 'waiver'].includes(paymentMethod)
+      ? paymentMethod
+      : 'cash';
+    issue.receiptId = receiptId;
+    await issue.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `Fine of ₹${outstandingFine} successfully settled. Receipt: ${receiptId}`,
+      data: {
+        issue,
+        receipt: {
+          receiptId,
+          amountPaid: outstandingFine,
+          paymentMethod: issue.paymentMethod,
+          paidAt: issue.paidAt,
+          member: issue.userId,
+          book: issue.bookId,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * List all overdue loans with dynamically accrued fine calculations
+ * Guard: librarian, admin
+ */
 export const getOverdueIssues = async (req, res, next) => {
   try {
     const now = new Date();
