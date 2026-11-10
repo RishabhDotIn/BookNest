@@ -15,6 +15,7 @@ import { LibrarianDashboardPage } from './pages/LibrarianDashboardPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { ManageBooksPage } from './pages/ManageBooksPage';
 import { BookFormPage } from './pages/BookFormPage';
+import { CirculationPage } from './pages/CirculationPage';
 
 export function App() {
   useEffect(() => {
@@ -36,6 +37,8 @@ export function App() {
                 <Route path="/books/:id" element={<BookDetailPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
+                <Route path="/circulation" element={<ProtectedRoute allowedRoles={['librarian', 'admin']}><CirculationPage /></ProtectedRoute>} />
+                <Route path="/librarian/circulation" element={<ProtectedRoute allowedRoles={['librarian', 'admin']}><CirculationPage /></ProtectedRoute>} />
                 <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['member', 'librarian', 'admin']}><DashboardPage /></ProtectedRoute>} />
                 <Route path="/member/dashboard" element={<ProtectedRoute allowedRoles={['member', 'librarian', 'admin']}><MemberDashboardPage /></ProtectedRoute>} />
                 <Route path="/librarian/dashboard" element={<ProtectedRoute allowedRoles={['librarian', 'admin']}><LibrarianDashboardPage /></ProtectedRoute>} />
