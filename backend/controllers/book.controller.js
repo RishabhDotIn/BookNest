@@ -139,6 +139,75 @@ export const getBookById = async (req, res, next) => {
  * Identifies past borrowed categories, weights preferences, and recommends
  * available catalog titles the member has not yet borrowed.
  */
+export const getRecommendations = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    const limit = Math.min(20, Math.max(1, parseInt(req.query.limit, 10) || 6));
+
+    // 1. Fetch user's borrowing history
+    const pastLoans = await IssueRecord.find({ userId })
+      .populate('bookId', 'category author')
+      .sort({ issuedAt: -1 })
+      .limit(50);
+
+    const borrowedBookIds = [];
+    const categoryCounts = {};
+
+    for (const loan of pastLoans) {
+      if (loan.bookId) {
+        borrowedBookIds.push(loan.bookId._id);
+        if (loan.bookId.category) {
+          categoryCounts[loan.bookId.category] = (categoryCounts[loan.bookId.category] || 0) + 1;
+        }
+      }
+    }
+
+    // Sort categories by frequency
+    const topCategories = Object.keys(categoryCounts).sort(
+      (a, b) => categoryCounts[b] - categoryCounts[a]
+    );
+
+    let recommendedBooks = [];
+
+    // 2. Query available books in member's preferred categories
+    if (topCategories.length > 0) {
+      recommendedBooks = await Book.find({
+        _id: { $nin: borrowedBookIds },
+        category: { $in: topCategories },
+        availableCopies: { $gt: 0 },
+      })
+        .sort({ availableCopies: -1, createdAt: -1 })
+        .limit(limit);
+    }
+
+    // 3. Fallback padding if user has few or no loans yet
+    if (recommendedBooks.length < limit) {
+      const needed = limit - recommendedBooks.length;
+      const existingIds = [...borrowedBookIds, ...recommendedBooks.map((b) => b._id)];
+
+      const fallbackBooks = await Book.find({
+        _id: { $nin: existingIds },
+        availableCopies: { $gt: 0 },
+      })
+        .sort({ totalCopies: -1, createdAt: -1 })
+        .limit(needed);
+
+      recommendedBooks = [...recommendedBooks, ...fallbackBooks];
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        recommendations: recommendedBooks,
+        preferredCategories: topCategories.slice(0, 3),
+        totalFound: recommendedBooks.length,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const createBook = async (req, res, next) => {
   try {
     const { title, author, isbn, category, coverUrl, totalCopies, shelfLocation, publisher, publishedYear } = req.body;
@@ -317,3 +386,97 @@ export const deleteBook = async (req, res, next) => {
  * Third-Party ISBN Auto-fill (Open Library API with Google Books fallback)
  * Guard: librarian, admin
  */
+export const lookupBookByIsbn = async (req, res, next) => {
+  try {
+    const rawIsbn = req.params.isbn || '';
+    const cleanIsbn = rawIsbn.replace(/[^0-9X]/gi, '').toUpperCase();
+
+    if (cleanIsbn.length < 9 || cleanIsbn.length > 13) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_ISBN',
+          message: 'Please provide a valid 10 or 13-digit ISBN.',
+        },
+      });
+    }
+
+    let foundData = null;
+
+    // 1. Query Open Library API
+    try {
+      const openLibUrl = `https://openlibrary.org/api/books?bibkeys=ISBN:${cleanIsbn}&jscmd=data&format=json`;
+      const olRes = await fetch(openLibUrl, {
+        headers: { 'User-Agent': 'BookNest-Library/1.0 (academic college project)' },
+        signal: AbortSignal.timeout(5000),
+      });
+
+      if (olRes.ok) {
+        const olJson = await olRes.json();
+        const key = `ISBN:${cleanIsbn}`;
+        const item = olJson[key];
+
+        if (item) {
+          foundData = {
+            title: item.title || '',
+            author: item.authors?.map((a) => a.name).join(', ') || '',
+            isbn: cleanIsbn,
+            publisher: item.publishers?.[0]?.name || '',
+            publishedYear: item.publish_date || '',
+            category: item.subjects?.[0]?.name || 'General',
+            coverUrl: item.cover?.large || item.cover?.medium || '',
+            source: 'Open Library',
+          };
+        }
+      }
+    } catch (e) {
+      // Fall through to Google Books fallback
+    }
+
+    // 2. Fallback to Google Books API if Open Library had no match
+    if (!foundData) {
+      try {
+        const gbooksUrl = `https://www.googleapis.com/books/v1/volumes?q=isbn:${cleanIsbn}`;
+        const gbRes = await fetch(gbooksUrl, { signal: AbortSignal.timeout(5000) });
+        if (gbRes.ok) {
+          const gbJson = await gbRes.json();
+          const volume = gbJson.items?.[0]?.volumeInfo;
+
+          if (volume) {
+            foundData = {
+              title: volume.title || '',
+              author: volume.authors?.join(', ') || '',
+              isbn: cleanIsbn,
+              publisher: volume.publisher || '',
+              publishedYear: volume.publishedDate ? volume.publishedDate.slice(0, 4) : '',
+              category: volume.categories?.[0] || 'General',
+              coverUrl: volume.imageLinks?.thumbnail?.replace('http://', 'https://') || '',
+              source: 'Google Books',
+            };
+          }
+        }
+      } catch (e) {
+        // Fall through
+      }
+    }
+
+    if (!foundData) {
+      return res.status(404).json({
+        success: false,
+        error: {
+          code: 'ISBN_NOT_FOUND',
+          message: `No bibliographic record found for ISBN '${cleanIsbn}'. You can enter book details manually.`,
+        },
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Bibliographic details retrieved via ${foundData.source}.`,
+      data: foundData,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+

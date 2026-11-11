@@ -4,6 +4,8 @@ import {
   getBooks,
   getBookStats,
   getBookById,
+  lookupBookByIsbn,
+  getRecommendations,
   createBook,
   updateBook,
   deleteBook,
@@ -14,10 +16,21 @@ import { handleValidation } from '../middleware/validate.middleware.js';
 
 const router = Router();
 
+// 1. Specific queries (Registered before dynamic /:id parameter)
 router.get('/stats', getBookStats);
+router.get('/recommendations', authenticate, getRecommendations);
+router.get(
+  '/lookup-isbn/:isbn',
+  authenticate,
+  requireRole(['admin', 'librarian']),
+  lookupBookByIsbn
+);
+
+// 2. Public catalogue routes
 router.get('/', getBooks);
 router.get('/:id', getBookById);
 
+// Protected mutation routes (requires Librarian or Admin role)
 router.post(
   '/',
   authenticate,
@@ -51,3 +64,4 @@ router.put(
 router.delete('/:id', authenticate, requireRole(['admin', 'librarian']), deleteBook);
 
 export default router;
+
