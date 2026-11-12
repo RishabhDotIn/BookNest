@@ -1,18 +1,21 @@
-import cronRoutes from './routes/cron.routes.js';
-import reservationRoutes from './routes/reservation.routes.js';
-import issueRoutes from './routes/issue.routes.js';
-import bookRoutes from './routes/book.routes.js';
-import authRoutes from './routes/auth.routes.js';
-import express from 'express';
+﻿import express from 'express';
 import cors from 'cors';
 import { ENV } from './config/env.js';
+import authRoutes from './routes/auth.routes.js';
+import bookRoutes from './routes/book.routes.js';
+import issueRoutes from './routes/issue.routes.js';
+import reservationRoutes from './routes/reservation.routes.js';
+import reportRoutes from './routes/report.routes.js';
+import cronRoutes from './routes/cron.routes.js';
 import { errorHandler } from './middleware/error.middleware.js';
 import { requestLogger } from './middleware/logger.middleware.js';
 
 const app = express();
 
+// 1. Structured Logging Middleware
 app.use(requestLogger);
 
+// 2. Security HTTP Headers Middleware
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
@@ -21,6 +24,7 @@ app.use((req, res, next) => {
   next();
 });
 
+// 2. Cross-Origin Resource Sharing (CORS) Configuration
 const allowedOrigins = [
   ENV.CLIENT_URL,
   'http://localhost:5173',
@@ -28,16 +32,31 @@ const allowedOrigins = [
   'http://localhost:4173',
 ].filter(Boolean);
 
-app.use(cors({
-  origin: allowedOrigins,
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-cron-secret'],
-}));
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like mobile apps, curl, or same-origin)
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        allowedOrigins.includes('*') ||
+        origin.endsWith('.trycloudflare.com')
+      ) {
+        callback(null, true);
+      } else {
+        callback(new Error('Blocked by CORS policy'));
+      }
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-cron-secret'],
+  })
+);
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
+// 3. Health Check
 app.get('/api/health', (req, res) => {
   res.status(200).json({
     success: true,
@@ -46,13 +65,15 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Mount API Routes
+// 4. Mount API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/books', bookRoutes);
 app.use('/api/issues', issueRoutes);
 app.use('/api/reservations', reservationRoutes);
+app.use('/api/reports', reportRoutes);
 app.use('/api/cron', cronRoutes);
 
+// 5. 404 Handler for undefined API routes
 app.use('/api/*', (req, res) => {
   res.status(404).json({
     success: false,
@@ -63,6 +84,7 @@ app.use('/api/*', (req, res) => {
   });
 });
 
+// 6. Centralized Error Handler
 app.use(errorHandler);
 
 export default app;
