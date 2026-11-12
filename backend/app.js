@@ -1,3 +1,4 @@
+import cronRoutes from './routes/cron.routes.js';
 import reservationRoutes from './routes/reservation.routes.js';
 import issueRoutes from './routes/issue.routes.js';
 import bookRoutes from './routes/book.routes.js';
@@ -50,6 +51,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/books', bookRoutes);
 app.use('/api/issues', issueRoutes);
 app.use('/api/reservations', reservationRoutes);
+app.use('/api/cron', cronRoutes);
 
 app.use('/api/*', (req, res) => {
   res.status(404).json({
