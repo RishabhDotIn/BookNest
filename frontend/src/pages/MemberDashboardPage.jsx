@@ -37,7 +37,6 @@ export const MemberDashboardPage = () => {
   const [activeTab, setActiveTab] = useState('active'); // 'active' | 'history' | 'reservations'
   const [renewingId, setRenewingId] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
-  // Recommendations added in Phase 6
   const [recommendations, setRecommendations] = useState([]);
   const [preferredCategories, setPreferredCategories] = useState([]);
 
@@ -47,7 +46,7 @@ export const MemberDashboardPage = () => {
       const [loansRes, reservationsRes, recRes] = await Promise.allSettled([
         issueService.getMyIssues(),
         reservationService.getMyReservations(),
-        
+        bookService.getRecommendations({ limit: 4 }),
       ]);
 
       if (loansRes.status === 'fulfilled' && loansRes.value?.success && loansRes.value?.data) {
