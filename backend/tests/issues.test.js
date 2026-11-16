@@ -194,4 +194,98 @@ describe('Issue & Circulation API Test Suite', () => {
     expect(res.body.data.renewCount).toBe(1);
   });
 
+  it('PATCH /api/issues/:id/renew should forbid another member from renewing someone elses loan', async () => {
+    const res = await request(app)
+      .patch(`/api/issues/${createdIssueId}/renew`)
+      .set('Authorization', `Bearer ${otherMemberToken}`);
+
+    expect(res.status).toBe(403);
+  });
+
+  it('PATCH /api/issues/:id/return should return book, increment inventory, and mark returned', async () => {
+    const res = await request(app)
+      .patch(`/api/issues/${createdIssueId}/return`)
+      .set('Authorization', `Bearer ${librarianToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.issue.status).toBe('returned');
+    expect(res.body.data.issue.returnedAt).toBeDefined();
+
+    // Verify atomic increment on Book
+    const updatedBook = await Book.findById(multiCopyBook._id);
+    expect(updatedBook.availableCopies).toBe(5);
+  });
+
+  it('PATCH /api/issues/:id/return should reject returning an already returned book with 400', async () => {
+    const res = await request(app)
+      .patch(`/api/issues/${createdIssueId}/return`)
+      .set('Authorization', `Bearer ${librarianToken}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('ALREADY_RETURNED');
+  });
+
+  it('POST /api/issues should enforce member borrowing cap (max 3 books)', async () => {
+    // Create 3 books for cap test
+    const bookA = await Book.create({
+      title: 'Cap Book A',
+      author: 'Author A',
+      category: 'General',
+      totalCopies: 2,
+      availableCopies: 2,
+      shelfLocation: 'CAP-01',
+    });
+    const bookB = await Book.create({
+      title: 'Cap Book B',
+      author: 'Author B',
+      category: 'General',
+      totalCopies: 2,
+      availableCopies: 2,
+      shelfLocation: 'CAP-02',
+    });
+    const bookC = await Book.create({
+      title: 'Cap Book C',
+      author: 'Author C',
+      category: 'General',
+      totalCopies: 2,
+      availableCopies: 2,
+      shelfLocation: 'CAP-03',
+    });
+    const bookD = await Book.create({
+      title: 'Cap Book D',
+      author: 'Author D',
+      category: 'General',
+      totalCopies: 2,
+      availableCopies: 2,
+      shelfLocation: 'CAP-04',
+    });
+
+    // Issue 1
+    await request(app)
+      .post('/api/issues')
+      .set('Authorization', `Bearer ${librarianToken}`)
+      .send({ bookId: bookA._id.toString(), userId: memberUser._id.toString() });
+
+    // Issue 2
+    await request(app)
+      .post('/api/issues')
+      .set('Authorization', `Bearer ${librarianToken}`)
+      .send({ bookId: bookB._id.toString(), userId: memberUser._id.toString() });
+
+    // Issue 3
+    await request(app)
+      .post('/api/issues')
+      .set('Authorization', `Bearer ${librarianToken}`)
+      .send({ bookId: bookC._id.toString(), userId: memberUser._id.toString() });
+
+    // Attempt Issue 4 (Must exceed cap)
+    const fourthIssue = await request(app)
+      .post('/api/issues')
+      .set('Authorization', `Bearer ${librarianToken}`)
+      .send({ bookId: bookD._id.toString(), userId: memberUser._id.toString() });
+
+    expect(fourthIssue.status).toBe(400);
+    expect(fourthIssue.body.error.code).toBe('BORROW_CAP_EXCEEDED');
+  });
 });
