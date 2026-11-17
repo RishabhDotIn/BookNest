@@ -93,6 +93,7 @@ bookSchema.index({ category: 1, availableCopies: 1 });
 // Performance index for default recency sorting without in-memory sort buffer overflow
 bookSchema.index({ createdAt: -1 });
 bookSchema.index({ category: 1, createdAt: -1 });
+bookSchema.index({ availableCopies: 1, totalCopies: -1, createdAt: -1 });
 
 bookSchema.set('toJSON', {
   transform: (doc, ret) => {

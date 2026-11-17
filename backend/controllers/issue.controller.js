@@ -551,7 +551,8 @@ export const getMyIssues = async (req, res, next) => {
   try {
     const issues = await IssueRecord.find({ userId: req.user._id })
       .sort({ createdAt: -1 })
-      .populate('bookId', 'title author isbn coverUrl shelfLocation category');
+      .populate('bookId', 'title author isbn coverUrl shelfLocation category')
+      .lean();
 
     const active = issues.filter((i) => i.status !== 'returned');
     const returned = issues.filter((i) => i.status === 'returned');

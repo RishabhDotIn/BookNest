@@ -54,6 +54,7 @@ export const connectDB = async () => {
     const conn = await mongoose.connect(uri, {
       dbName,
       serverSelectionTimeoutMS: 5000,
+      maxPoolSize: 10, // Optimized connection pool limit for MongoDB Atlas free tier (M0)
     });
 
     console.log(`[DB] Successfully connected to MongoDB host: ${conn.connection.host}, database: '${conn.connection.name}'`);

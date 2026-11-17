@@ -263,7 +263,8 @@ export const getMyReservations = async (req, res, next) => {
   try {
     const reservations = await Reservation.find({ userId: req.user._id })
       .sort({ createdAt: -1 })
-      .populate('bookId', 'title author isbn coverUrl shelfLocation availableCopies totalCopies');
+      .populate('bookId', 'title author isbn coverUrl shelfLocation availableCopies totalCopies')
+      .lean();
 
     return res.status(200).json({
       success: true,
