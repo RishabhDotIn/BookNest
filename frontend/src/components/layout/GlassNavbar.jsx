@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { BookOpen, LogOut, User as UserIcon, Home, Compass, Layers, ChevronDown, Menu, X, ArrowRight, BarChart3 } from 'lucide-react';
+import { BookOpen, LogOut, User as UserIcon, Home, Compass, Layers, ChevronDown, Menu, X, ArrowRight, BarChart3, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export const GlassNavbar = () => {
@@ -270,6 +270,20 @@ export const GlassNavbar = () => {
               </NavLink>
 
               <NavLink
+                to="/admin/users"
+                className={({ isActive }) =>
+                  `px-3.5 py-1.5 rounded-lg text-xs sm:text-[13px] transition-all flex items-center gap-1.5 select-none ${
+                    isActive
+                      ? 'bg-white text-blue-700 font-bold shadow-2xs border border-gray-200/70'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60 font-medium'
+                  }`
+                }
+              >
+                <Users className="w-4 h-4" />
+                <span>Users</span>
+              </NavLink>
+
+              <NavLink
                 to="/admin/reports"
                 className={({ isActive }) =>
                   `px-3.5 py-1.5 rounded-lg text-xs sm:text-[13px] transition-all flex items-center gap-1.5 select-none ${
@@ -358,6 +372,17 @@ export const GlassNavbar = () => {
                       <UserIcon className="w-3.5 h-3.5 text-gray-500" />
                       <span>{user?.role === 'member' ? 'Member Dashboard' : 'Dashboard'}</span>
                     </Link>
+
+                    {user?.role === 'admin' && (
+                      <Link
+                        to="/admin/users"
+                        onClick={() => setDropdownOpen(false)}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-blue-50 hover:text-blue-700 rounded-lg transition-colors text-left cursor-pointer"
+                      >
+                        <Users className="w-3.5 h-3.5 text-gray-500" />
+                        <span>Manage Users &amp; Staff</span>
+                      </Link>
+                    )}
                   </div>
 
                   <div className="pt-1">
@@ -611,6 +636,20 @@ export const GlassNavbar = () => {
                   <div className="flex items-center gap-2.5">
                     <Layers className="w-4 h-4" />
                     <span>Circulation Desk</span>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 opacity-40" />
+                </Link>
+
+                <Link
+                  to="/admin/users"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                    location.pathname === '/admin/users' ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Users className="w-4 h-4" />
+                    <span>Manage Users &amp; Staff</span>
                   </div>
                   <ArrowRight className="w-3.5 h-3.5 opacity-40" />
                 </Link>

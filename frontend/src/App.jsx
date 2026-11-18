@@ -17,6 +17,7 @@ import { ManageBooksPage } from './pages/ManageBooksPage';
 import { MemberDashboardPage } from './pages/MemberDashboardPage';
 import { CirculationPage } from './pages/CirculationPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { ManageUsersPage } from './pages/ManageUsersPage';
 
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -171,6 +172,14 @@ export function App() {
                   element={
                     <ProtectedRoute allowedRoles={['admin']}>
                       <BookFormPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/users"
+                  element={
+                    <ProtectedRoute allowedRoles={['admin']}>
+                      <ManageUsersPage />
                     </ProtectedRoute>
                   }
                 />
