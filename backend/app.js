@@ -7,6 +7,7 @@ import issueRoutes from './routes/issue.routes.js';
 import reservationRoutes from './routes/reservation.routes.js';
 import reportRoutes from './routes/report.routes.js';
 import cronRoutes from './routes/cron.routes.js';
+import uploadRoutes from './routes/upload.routes.js';
 import { errorHandler } from './middleware/error.middleware.js';
 import { requestLogger } from './middleware/logger.middleware.js';
 
@@ -72,6 +73,7 @@ app.use('/api/issues', issueRoutes);
 app.use('/api/reservations', reservationRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/cron', cronRoutes);
+app.use('/api/upload', uploadRoutes);
 
 // 5. 404 Handler for undefined API routes
 app.use('/api/*', (req, res) => {
