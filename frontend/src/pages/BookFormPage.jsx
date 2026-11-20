@@ -32,7 +32,7 @@ export const BookFormPage = () => {
     author: '',
     isbn: '',
     category: 'Technology',
-    coverUrl: '/covers/clean-code.svg',
+    coverUrl: '',
     totalCopies: 5,
     availableCopies: 5,
     shelfLocation: 'TECH-01-A',
@@ -44,7 +44,33 @@ export const BookFormPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(isEdit);
   const [isLookingUp, setIsLookingUp] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [categoriesList, setCategoriesList] = useState(PRESET_CATEGORIES);
+  const fileInputRef = React.useRef(null);
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Image file size must be less than 5 MB.', 'error');
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const res = await bookService.uploadCover(file);
+      if (res.success && res.data?.url) {
+        setFormData((prev) => ({ ...prev, coverUrl: res.data.url }));
+        showToast('Cover image successfully uploaded to Cloudinary CDN.', 'success');
+      }
+    } catch (err) {
+      showToast(err.message || 'Failed to upload image to Cloudinary.', 'error');
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
   const handleIsbnLookup = async () => {
     const cleanIsbn = formData.isbn.replace(/[^0-9X]/gi, '');
@@ -229,22 +255,52 @@ export const BookFormPage = () => {
             <h2 className="text-sm font-bold text-gray-900 tracking-tight">Book Cover</h2>
 
             <div className="flex gap-4 items-start">
-              {/* Cover URL Input */}
+              {/* Cover Upload & URL Input */}
               <div className="flex-1 space-y-2">
-                <div className="border border-dashed border-gray-300 rounded-2xl p-4 text-center bg-gray-50/60 hover:bg-gray-50 transition-colors">
-                  <UploadCloud className="w-6 h-6 text-gray-400 mx-auto mb-1.5" />
-                  <p className="text-xs font-semibold text-gray-700">Enter cover image URL</p>
-                  <p className="text-[11px] text-gray-400">or paste an image URL</p>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileUpload}
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  className="hidden"
+                />
+
+                <div
+                  onClick={() => !isUploading && fileInputRef.current?.click()}
+                  className="border border-dashed border-gray-300 rounded-2xl p-4 text-center bg-gray-50/60 hover:bg-blue-50/50 hover:border-blue-400 transition-all cursor-pointer group select-none"
+                  title="Click to select an image from your device to upload to Cloudinary CDN"
+                >
+                  {isUploading ? (
+                    <div className="py-1">
+                      <RefreshCw className="w-5 h-5 text-blue-700 animate-spin mx-auto mb-1.5" />
+                      <p className="text-xs font-bold text-blue-700">Uploading to Cloudinary...</p>
+                    </div>
+                  ) : (
+                    <>
+                      <UploadCloud className="w-6 h-6 text-gray-400 group-hover:text-blue-700 mx-auto mb-1.5 transition-colors" />
+                      <p className="text-xs font-semibold text-gray-700 group-hover:text-blue-700 transition-colors">
+                        Upload cover image
+                      </p>
+                      <p className="text-[11px] text-gray-400">Click to browse device (JPG, PNG, WebP)</p>
+                    </>
+                  )}
                 </div>
 
-                <input
-                  type="text"
-                  name="coverUrl"
-                  value={formData.coverUrl}
-                  onChange={handleChange}
-                  placeholder="e.g. https://covers.openlibrary.org/..."
-                  className="w-full text-xs bg-gray-50 px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-600 focus:bg-white text-gray-900 font-mono"
-                />
+                <div className="relative">
+                  <input
+                    type="text"
+                    name="coverUrl"
+                    value={formData.coverUrl}
+                    onChange={handleChange}
+                    placeholder="or paste image URL (https://...)"
+                    className="w-full text-xs bg-gray-50 px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-600 focus:bg-white text-gray-900 font-mono"
+                  />
+                  {formData.coverUrl && (
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 pointer-events-none">
+                      Cover Set
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Live Preview Card */}

@@ -40,5 +40,16 @@ export const bookService = {
     const response = await api.get('/books/recommendations', { params });
     return response.data;
   },
+
+  async uploadCover(file) {
+    const formData = new FormData();
+    formData.append('cover', file);
+    const response = await api.post('/upload/cover', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  },
 };
 
