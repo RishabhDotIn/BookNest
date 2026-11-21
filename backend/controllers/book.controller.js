@@ -2,6 +2,16 @@ import { Book } from '../models/Book.js';
 import { Reservation } from '../models/Reservation.js';
 import { IssueRecord } from '../models/IssueRecord.js';
 
+// In-memory cache for catalogue metadata and aggregations
+let cachedStats = null;
+let statsCachedAt = 0;
+const STATS_CACHE_TTL = 60 * 1000; // 60 seconds
+
+export const invalidateStatsCache = () => {
+  cachedStats = null;
+  statsCachedAt = 0;
+};
+
 /**
  * Safely escape characters that have special meaning in regular expressions
  * to protect against ReDoS attacks and regex syntax exceptions.
@@ -39,9 +49,11 @@ export const getBooks = async (req, res, next) => {
     const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
     const skip = (pageNum - 1) * limitNum;
 
+    const isUnfiltered = Object.keys(query).length === 0;
+
     const [books, total] = await Promise.all([
-      Book.find(query).sort({ createdAt: -1 }).skip(skip).limit(limitNum),
-      Book.countDocuments(query),
+      Book.find(query).sort({ createdAt: -1 }).skip(skip).limit(limitNum).lean(),
+      isUnfiltered ? Book.estimatedDocumentCount() : Book.countDocuments(query),
     ]);
 
     res.status(200).json({
@@ -63,6 +75,14 @@ export const getBooks = async (req, res, next) => {
 
 export const getBookStats = async (req, res, next) => {
   try {
+    const now = Date.now();
+    if (cachedStats && now - statsCachedAt < STATS_CACHE_TTL) {
+      return res.status(200).json({
+        success: true,
+        data: cachedStats,
+      });
+    }
+
     // 4 metrics derived purely from persisted Book records for Phase 1
     const [counts, categoryAgg] = await Promise.all([
       Book.aggregate([
@@ -94,15 +114,62 @@ export const getBookStats = async (req, res, next) => {
     }));
     const categories = categoriesWithCounts.map((item) => item.name);
 
+    cachedStats = {
+      totalTitles: stats.totalTitles,
+      totalVolumes: stats.totalVolumes,
+      availableCopies: stats.availableCopies,
+      categoriesCount: categories.length,
+      categories,
+      categoriesWithCounts,
+    };
+    statsCachedAt = now;
+
+    res.status(200).json({
+      success: true,
+      data: cachedStats,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Rapid endpoint for 5 canonical featured books
+ */
+export const getFeaturedBooks = async (req, res, next) => {
+  try {
+    const canonicalOrder = [
+      'Clean Code',
+      'The Design of Everyday Things',
+      'Atomic Habits',
+      'Thinking, Fast and Slow',
+      'Dune',
+    ];
+
+    const regexList = canonicalOrder.map((t) => new RegExp(escapeRegex(t), 'i'));
+
+    let books = await Book.find({
+      title: { $in: regexList },
+    })
+      .limit(5)
+      .lean();
+
+    if (books.length < 5) {
+      const existingIds = books.map((b) => b._id);
+      const fallback = await Book.find({
+        _id: { $nin: existingIds },
+        availableCopies: { $gt: 0 },
+      })
+        .sort({ totalCopies: -1 })
+        .limit(5 - books.length)
+        .lean();
+      books = [...books, ...fallback];
+    }
+
     res.status(200).json({
       success: true,
       data: {
-        totalTitles: stats.totalTitles,
-        totalVolumes: stats.totalVolumes,
-        availableCopies: stats.availableCopies,
-        categoriesCount: categories.length,
-        categories,
-        categoriesWithCounts,
+        books,
       },
     });
   } catch (error) {
@@ -177,7 +244,8 @@ export const getRecommendations = async (req, res, next) => {
         availableCopies: { $gt: 0 },
       })
         .sort({ availableCopies: -1, createdAt: -1 })
-        .limit(limit);
+        .limit(limit)
+        .lean();
     }
 
     // 3. Fallback padding if user has few or no loans yet
@@ -190,7 +258,8 @@ export const getRecommendations = async (req, res, next) => {
         availableCopies: { $gt: 0 },
       })
         .sort({ totalCopies: -1, createdAt: -1 })
-        .limit(needed);
+        .limit(needed)
+        .lean();
 
       recommendedBooks = [...recommendedBooks, ...fallbackBooks];
     }
@@ -238,6 +307,8 @@ export const createBook = async (req, res, next) => {
       publisher: publisher?.trim() || '',
       publishedYear: publishedYear?.trim() || '',
     });
+
+    invalidateStatsCache();
 
     res.status(201).json({
       success: true,
@@ -322,6 +393,7 @@ export const updateBook = async (req, res, next) => {
     }
 
     await book.save();
+    invalidateStatsCache();
 
     // If copies became available, notify top waiting reservations in FIFO queue order
     let notifiedReservationsCount = 0;
@@ -372,6 +444,7 @@ export const deleteBook = async (req, res, next) => {
     }
 
     await book.deleteOne();
+    invalidateStatsCache();
 
     res.status(200).json({
       success: true,

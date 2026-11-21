@@ -3,6 +3,7 @@ import { body } from 'express-validator';
 import {
   getBooks,
   getBookStats,
+  getFeaturedBooks,
   getBookById,
   lookupBookByIsbn,
   getRecommendations,
@@ -18,6 +19,7 @@ const router = Router();
 
 // 1. Specific queries (Registered before dynamic /:id parameter)
 router.get('/stats', getBookStats);
+router.get('/featured', getFeaturedBooks);
 router.get('/recommendations', authenticate, getRecommendations);
 router.get(
   '/lookup-isbn/:isbn',
