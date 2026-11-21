@@ -54,7 +54,7 @@ export const CataloguePage = () => {
   const categoryMenuRef = useRef(null);
 
   // Derive prominent quick-filter category pills dynamically from the database:
-  // Takes the top categories from MongoDB Atlas (not hardcoded on client side)
+  // Takes the top categories from live catalogue collection (not hardcoded on client side)
   const FEATURED_CATEGORIES = useMemo(() => {
     return availableCategories.slice(0, 3);
   }, [availableCategories]);
@@ -112,63 +112,58 @@ export const CataloguePage = () => {
     fetchStats();
   }, []);
 
-  // Fetch Books with Search, Filters, and Pagination
-  const fetchBooks = useCallback(async () => {
+  // Fetch Books with Search, Filters, and Pagination (protected against race conditions)
+  useEffect(() => {
+    let active = true;
     setIsLoading(true);
     setError(null);
-    try {
-      const params = {
-        page,
-        limit: 15,
-      };
-      if (debouncedSearch) params.search = debouncedSearch;
-      if (category !== 'All') params.category = category;
-      if (availableOnly) params.available = true;
 
-      const res = await bookService.getBooks(params);
-      if (res.success) {
-        let resultBooks = res.data.books;
-        if (sortBy === 'title') {
-          resultBooks = [...resultBooks].sort((a, b) => a.title.localeCompare(b.title));
-        } else if (sortBy === 'available') {
-          resultBooks = [...resultBooks].sort((a, b) => b.availableCopies - a.availableCopies);
+    const loadBooks = async () => {
+      try {
+        const params = {
+          page,
+          limit: 15,
+        };
+        if (debouncedSearch) params.search = debouncedSearch;
+        if (category !== 'All') params.category = category;
+        if (availableOnly) params.available = true;
+
+        const res = await bookService.getBooks(params);
+        if (active && res.success) {
+          let resultBooks = res.data.books;
+          if (sortBy === 'title') {
+            resultBooks = [...resultBooks].sort((a, b) => a.title.localeCompare(b.title));
+          } else if (sortBy === 'available') {
+            resultBooks = [...resultBooks].sort((a, b) => b.availableCopies - a.availableCopies);
+          }
+          setBooks(resultBooks);
+          setPagination(res.data.pagination);
         }
-        setBooks(resultBooks);
-        setPagination(res.data.pagination);
+      } catch (err) {
+        if (active) {
+          setError(err.message || 'Failed to load books from catalogue');
+        }
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
       }
-    } catch (err) {
-      setError(err.message || 'Failed to load books from catalogue');
-    } finally {
-      setIsLoading(false);
-    }
+    };
+
+    loadBooks();
+
+    return () => {
+      active = false;
+    };
   }, [page, debouncedSearch, category, availableOnly, sortBy]);
 
   // Fetch 5 Canonical Featured Books
   useEffect(() => {
     const fetchFeatured = async () => {
       try {
-        const res = await bookService.getBooks({ page: 1, limit: 50 });
+        const res = await bookService.getFeaturedBooks();
         if (res.success && res.data?.books) {
-          const canonicalOrder = [
-            'clean code',
-            'everyday things',
-            'atomic habits',
-            'thinking, fast',
-            'dune',
-          ];
-
-          const sorted = [...res.data.books].sort((a, b) => {
-            const aTitle = a.title.toLowerCase();
-            const bTitle = b.title.toLowerCase();
-            const aIndex = canonicalOrder.findIndex((k) => aTitle.includes(k));
-            const bIndex = canonicalOrder.findIndex((k) => bTitle.includes(k));
-            if (aIndex !== -1 && bIndex !== -1) return aIndex - bIndex;
-            if (aIndex !== -1) return -1;
-            if (bIndex !== -1) return 1;
-            return 0;
-          });
-
-          setFeaturedBooks(sorted.slice(0, 5));
+          setFeaturedBooks(res.data.books);
         }
       } catch (err) {
         console.error('Failed to load featured books:', err);
@@ -176,10 +171,6 @@ export const CataloguePage = () => {
     };
     fetchFeatured();
   }, []);
-
-  useEffect(() => {
-    fetchBooks();
-  }, [fetchBooks]);
 
   useEffect(() => {
     setPage(1);

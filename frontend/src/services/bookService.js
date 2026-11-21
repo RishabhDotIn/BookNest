@@ -11,6 +11,11 @@ export const bookService = {
     return response.data;
   },
 
+  async getFeaturedBooks() {
+    const response = await api.get('/books/featured');
+    return response.data;
+  },
+
   async getBookById(id) {
     const response = await api.get(`/books/${id}`);
     return response.data;
