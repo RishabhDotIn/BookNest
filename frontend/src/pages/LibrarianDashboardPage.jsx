@@ -233,7 +233,7 @@ export const LibrarianDashboardPage = () => {
                   Live
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mt-0.5">Telemetry &amp; turnover</p>
+              <p className="text-xs text-gray-500 mt-0.5">Analytics and circulation summary</p>
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-amber-600 group-hover:translate-x-1 transition-all" />

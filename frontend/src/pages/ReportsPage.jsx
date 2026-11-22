@@ -107,7 +107,7 @@ export const ReportsPage = () => {
                 Institutional Analytics &amp; Reports
               </h1>
               <p className="text-sm text-gray-600 mt-1">
-                Real-time MongoDB aggregation telemetry across circulation desk transactions, inventory turnover, and financial collections.
+                Summary of circulation activity, book inventory status, and fine collections.
               </p>
             </div>
 

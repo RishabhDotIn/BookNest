@@ -256,52 +256,52 @@ export const HomePage = () => {
         )}
       </section>
 
-      {/* 3. System Architecture & Technical Specifications */}
+      {/* 3. Library Services & Operations */}
       <section className="py-12 bg-slate-50 border-t border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="mb-8">
             <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
-              Institutional Capabilities &amp; Verification
+              Library Services &amp; Circulation
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Architectural mechanisms governing inventory consistency, role security, and background operations
+              Accurate book availability, patron accounts, and automated loan processing
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-2.5">
               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Concurrency Protection
+                Real-Time Availability
               </h3>
               <p className="text-sm font-bold text-slate-900">
-                ACID Inventory Decrements
+                Live Inventory Tracking
               </p>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Mongoose transaction sessions execute atomic filter guards on <code>availableCopies &gt; 0</code>, eliminating overselling race conditions when multiple patrons check out the final physical copy simultaneously.
+                Shelf counts update immediately when titles are checked out or returned at circulation, ensuring catalogue records reflect current stock.
               </p>
             </div>
 
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-2.5">
               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Access Authorization
+                Staff &amp; Patron Workspaces
               </h3>
               <p className="text-sm font-bold text-slate-900">
-                Route-Level RBAC Middleware
+                Role-Based Permissions
               </p>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Cryptographic JWT token validation coupled with role allowlists protects catalogue mutations, fine settlements, and reporting. All endpoints verify permissions server-side rather than relying on UI element hiding.
+                Dedicated interfaces for members, circulation librarians, and administrators safeguard records and keep lending workflows organized.
               </p>
             </div>
 
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-2.5">
               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Automated Maintenance
+                Automated Policies
               </h3>
               <p className="text-sm font-bold text-slate-900">
-                Daily Cron &amp; Webhook Sweeps
+                Loan Due Dates &amp; Holds
               </p>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Scheduled background jobs process overdue loan penalties, dispatch reminder emails, and expire unclaimed 48-hour holds, with external webhook trigger support for ephemeral cloud deployments.
+                System tracks loan periods, handles return deadlines and late fines, and automatically releases uncollected reservations after 48 hours.
               </p>
             </div>
           </div>
