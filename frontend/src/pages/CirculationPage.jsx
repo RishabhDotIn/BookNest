@@ -31,8 +31,11 @@ import {
   Printer,
   ScanLine,
   QrCode,
+  Camera,
+  Keyboard,
 } from 'lucide-react';
 import { Button } from '../components/common/Button';
+import { CameraBarcodeScanner } from '../components/common/CameraBarcodeScanner';
 
 export const CirculationPage = () => {
   const { user } = useAuth();
@@ -77,9 +80,30 @@ export const CirculationPage = () => {
 
   // 6. Barcode / Quick Scanner Modal State
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
+  const [scannerMode, setScannerMode] = useState('camera'); // 'camera' | 'manual'
   const [scannedInput, setScannedInput] = useState('');
   const [isProcessingScan, setIsProcessingScan] = useState(false);
   const [scanFeedback, setScanFeedback] = useState(null);
+  const [scannedBooks, setScannedBooks] = useState([]);
+  const [modalMemberSearch, setModalMemberSearch] = useState('');
+  const [modalMemberResults, setModalMemberResults] = useState([]);
+
+  // Auto-search members inside scanner modal
+  useEffect(() => {
+    if (!modalMemberSearch.trim()) {
+      setModalMemberResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await authService.getUsers({ search: modalMemberSearch.trim(), limit: 4 });
+        if (res.success && res.data?.users) {
+          setModalMemberResults(res.data.users);
+        }
+      } catch (_) {}
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [modalMemberSearch]);
 
   // Load General Circulation Feed & Stats
   const loadCirculationFeed = useCallback(async () => {
@@ -232,7 +256,7 @@ export const CirculationPage = () => {
 
   // Execute Issue Book Transaction
   const handleIssueBook = async (e) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     if (!selectedMember || !selectedBook) {
       setActionAlert({
         type: 'error',
@@ -299,6 +323,65 @@ export const CirculationPage = () => {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // Batch Issue Multiple Stacked Books
+  const handleBatchIssue = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!selectedMember || scannedBooks.length === 0) {
+      setActionAlert({
+        type: 'error',
+        message: 'Please select an active member and at least one book in the lending stack.',
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setActionAlert(null);
+
+    const successfulTitles = [];
+    const failedItems = [];
+
+    for (const b of scannedBooks) {
+      try {
+        const res = await issueService.issueBook({
+          bookId: b._id,
+          userId: selectedMember._id,
+          dueDays: Number(loanPeriodDays),
+        });
+
+        if (res.success) {
+          successfulTitles.push(b.title);
+        } else {
+          failedItems.push(`${b.title} (${res.error?.message || 'Error'})`);
+        }
+      } catch (err) {
+        const errMsg = err.response?.data?.error?.message || err.message || 'Issue failed';
+        failedItems.push(`${b.title} (${errMsg})`);
+      }
+    }
+
+    if (successfulTitles.length > 0) {
+      const msg = `Success: Lent ${successfulTitles.length} book(s) to ${selectedMember.name}: ${successfulTitles.join(', ')}.`;
+      setActionAlert({ type: 'success', message: msg });
+      addToast({ type: 'success', message: msg });
+
+      setScannedBooks((prev) => prev.filter((b) => !successfulTitles.includes(b.title)));
+      setSelectedBook(null);
+      setBookSearch('');
+      const updatedLoans = await issueService.getIssues({ userId: selectedMember._id });
+      if (updatedLoans.success) setMemberLoans(updatedLoans.data.issues);
+      loadCirculationFeed();
+      setIsBarcodeModalOpen(false);
+    }
+
+    if (failedItems.length > 0) {
+      const errMsg = `Could not issue: ${failedItems.join('; ')}`;
+      setActionAlert({ type: 'error', message: errMsg });
+      addToast({ type: 'error', message: errMsg });
+    }
+
+    setIsSubmitting(false);
   };
 
   // Process Return Action
@@ -590,32 +673,32 @@ export const CirculationPage = () => {
           </div>
           <div class="row">
             <span class="label">Receipt Reference</span>
-            <span class="val" style="font-family: monospace;">\${settlementReceipt.receiptId}</span>
+            <span class="val" style="font-family: monospace;">${settlementReceipt.receiptId}</span>
           </div>
           <div class="row">
             <span class="label">Date & Time</span>
-            <span class="val">\${new Date(settlementReceipt.paidAt).toLocaleString()}</span>
+            <span class="val">${new Date(settlementReceipt.paidAt).toLocaleString()}</span>
           </div>
           <div class="row">
             <span class="label">Borrower Name</span>
-            <span class="val">\${settlementReceipt.member?.name || 'Library Member'}</span>
+            <span class="val">${settlementReceipt.member?.name || 'Library Member'}</span>
           </div>
           <div class="row">
             <span class="label">Member ID</span>
-            <span class="val" style="font-family: monospace;">\${settlementReceipt.member?.memberId || 'N/A'}</span>
+            <span class="val" style="font-family: monospace;">${settlementReceipt.member?.memberId || 'N/A'}</span>
           </div>
           <div class="row">
             <span class="label">Settlement Mode</span>
-            <span class="val" style="text-transform: uppercase;">\${settlementReceipt.paymentMethod}</span>
+            <span class="val" style="text-transform: uppercase;">${settlementReceipt.paymentMethod}</span>
           </div>
           <div class="row">
             <span class="label">Staff / Cashier</span>
-            <span class="val">\${user?.name || 'Authorized Librarian'}</span>
+            <span class="val">${user?.name || 'Authorized Librarian'}</span>
           </div>
 
           <div class="amount-row">
             <span style="font-weight: 700; color: #334155; font-size: 13px;">Late Fine Paid in Full</span>
-            <span class="amount-val">₹\${settlementReceipt.amountPaid}</span>
+            <span class="amount-val">₹${settlementReceipt.amountPaid}</span>
           </div>
 
           <div style="text-align: center;">
@@ -658,7 +741,7 @@ export const CirculationPage = () => {
           await handleSelectMember(matchedMember);
           setScanFeedback({
             type: 'success',
-            message: `Member Verified: \${matchedMember.name} (\${matchedMember.memberId})`,
+            message: `Member Verified: ${matchedMember.name} (${matchedMember.memberId})`,
           });
           setScannedInput('');
           return;
@@ -670,11 +753,49 @@ export const CirculationPage = () => {
       if (bookRes.success && bookRes.data?.books?.length > 0) {
         const matchedBook = bookRes.data.books[0];
         handleSelectBook(matchedBook);
+        setScannedInput('');
+
+        // Check if already in stack
+        const alreadyInStack = scannedBooks.some((b) => b._id === matchedBook._id);
+        if (alreadyInStack) {
+          setScanFeedback({
+            type: 'info',
+            message: `"${matchedBook.title}" is already in the lending stack.`,
+          });
+          return;
+        }
+
+        // Check available copies
+        if (matchedBook.availableCopies <= 0) {
+          setScanFeedback({
+            type: 'error',
+            message: `"${matchedBook.title}" is out of stock (0 copies on shelf).`,
+          });
+          return;
+        }
+
+        // Check member borrowing quota limit (max 3 books)
+        const currentLoanCount = activeMemberLoans ? activeMemberLoans.length : 0;
+        const remainingSlots = Math.max(0, 3 - currentLoanCount);
+        if (selectedMember && scannedBooks.length >= remainingSlots) {
+          setScanFeedback({
+            type: 'error',
+            message: `Cannot add: ${selectedMember.name} has only ${remainingSlots} borrowing slot(s) left.`,
+          });
+          return;
+        }
+
+        // Stack book into queue
+        setScannedBooks((prev) => {
+          if (prev.some((b) => b._id === matchedBook._id)) return prev;
+          return [...prev, matchedBook];
+        });
+
+        const updatedCount = scannedBooks.length + 1;
         setScanFeedback({
           type: 'success',
-          message: `Book Selected: \${matchedBook.title} (ISBN: \${matchedBook.isbn || 'N/A'})`,
+          message: `Stacked: "${matchedBook.title}" (${updatedCount} book${updatedCount > 1 ? 's' : ''} ready to lend)`,
         });
-        setScannedInput('');
         return;
       }
 
@@ -685,7 +806,7 @@ export const CirculationPage = () => {
         await handleSelectMember(matchedMember);
         setScanFeedback({
           type: 'success',
-          message: `Member Verified: \${matchedMember.name} (\${matchedMember.memberId})`,
+          message: `Member Verified: ${matchedMember.name} (${matchedMember.memberId})`,
         });
         setScannedInput('');
         return;
@@ -693,7 +814,7 @@ export const CirculationPage = () => {
 
       setScanFeedback({
         type: 'error',
-        message: `No matching library member or catalogued item found for barcode "\${trimmed}".`,
+        message: `No matching library member or catalogued item found for barcode "${trimmed}".`,
       });
     } catch (err) {
       setScanFeedback({
@@ -792,8 +913,8 @@ export const CirculationPage = () => {
               <ScanLine className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs sm:text-sm font-bold text-gray-900">Barcode &amp; RFID Hardware Station</p>
-              <p className="text-[11px] text-gray-500">Fast-track checkout by scanning patron membership card or book barcode.</p>
+              <p className="text-xs sm:text-sm font-bold text-gray-900">Book Barcode Scanner &amp; Desk</p>
+              <p className="text-[11px] text-gray-500">Fast-track lending by scanning the book barcode from the rack or student card.</p>
             </div>
           </div>
           <Button
@@ -801,13 +922,14 @@ export const CirculationPage = () => {
             size="sm"
             onClick={() => {
               setIsBarcodeModalOpen(true);
+              setScannerMode('camera');
               setScanFeedback(null);
               setScannedInput('');
             }}
             className="flex items-center justify-center gap-2 text-xs font-semibold py-2 px-4 border-gray-300 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 shrink-0 cursor-pointer"
           >
-            <ScanLine className="w-4 h-4 text-blue-600" />
-            <span>Launch Barcode Scanner</span>
+            <Camera className="w-4 h-4 text-blue-600" />
+            <span>Scan Book to Lend</span>
           </Button>
         </div>
 
@@ -988,7 +1110,7 @@ export const CirculationPage = () => {
             )}
           </div>
 
-          {/* Right Column: Book Selection & Atomic Issue Execution */}
+          {/* Right Column: Book Selection & Issue Execution */}
           <div className="lg:col-span-6 bg-white border border-gray-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
             <div>
               <div className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">
@@ -998,9 +1120,10 @@ export const CirculationPage = () => {
               <h2 className="text-base font-bold text-gray-900">Check Out Item</h2>
             </div>
 
-            {/* Book Search Bar */}
+            {/* Book Search Bar & Quick Camera Scan Button */}
             <div className="relative">
-              <div className="relative">
+              <div className="flex gap-2">
+              <div className="relative flex-1">
                 <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
@@ -1013,6 +1136,22 @@ export const CirculationPage = () => {
                   <RefreshCw className="w-3.5 h-3.5 text-gray-400 animate-spin absolute right-3.5 top-1/2 -translate-y-1/2" />
                 )}
               </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setIsBarcodeModalOpen(true);
+                  setScannerMode('camera');
+                  setScanFeedback(null);
+                  setScannedInput('');
+                }}
+                className="shrink-0 flex items-center gap-1.5 text-xs py-2 px-3 border-gray-300 hover:bg-blue-50 hover:text-blue-700"
+              >
+                <Camera className="w-3.5 h-3.5 text-blue-600" />
+                <span>Scan Barcode</span>
+              </Button>
+            </div>
 
               {/* Book Autocomplete Dropdown */}
               {bookResults.length > 0 && (
@@ -1045,32 +1184,32 @@ export const CirculationPage = () => {
               )}
             </div>
 
-            {/* Selected Book Preview Card */}
-            {selectedBook ? (
-              <form onSubmit={handleIssueBook} className="space-y-4 pt-2">
+            {/* Selected Book Preview Card / Stack Preview */}
+            {selectedBook || scannedBooks.length > 0 ? (
+              <form onSubmit={scannedBooks.length > 1 ? handleBatchIssue : handleIssueBook} className="space-y-4 pt-2">
                 <div className="p-4 rounded-xl bg-[#FAF8F5] border border-gray-200 flex items-start gap-4">
                   <img
-                    src={getBookCoverAsset({ title: selectedBook.title })}
+                    src={getBookCoverAsset({ title: (selectedBook || scannedBooks[0]).title })}
                     alt=""
                     className="w-12 h-16 rounded object-cover shadow-2xs shrink-0 border border-gray-200"
                   />
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-bold text-gray-900 truncate">{selectedBook.title}</h3>
-                    <p className="text-xs text-gray-600 truncate">{selectedBook.author}</p>
+                    <h3 className="text-sm font-bold text-gray-900 truncate">{(selectedBook || scannedBooks[0]).title}</h3>
+                    <p className="text-xs text-gray-600 truncate">{(selectedBook || scannedBooks[0]).author}</p>
                     <p className="text-[11px] text-gray-500 font-mono mt-1">
-                      Shelf: {selectedBook.shelfLocation || 'CS-01'} &bull; ISBN: {selectedBook.isbn}
+                      Shelf: {(selectedBook || scannedBooks[0]).shelfLocation || 'CS-01'} &bull; ISBN: {(selectedBook || scannedBooks[0]).isbn || 'N/A'}
                     </p>
 
                     <div className="mt-2 flex items-center gap-2">
                       <span
                         className={`text-[11px] font-semibold px-2 py-0.5 rounded-full font-mono ${
-                          selectedBook.availableCopies > 0
+                          (selectedBook || scannedBooks[0]).availableCopies > 0
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             : 'bg-rose-50 text-rose-700 border border-rose-200'
                         }`}
                       >
-                        {selectedBook.availableCopies > 0
-                          ? `${selectedBook.availableCopies} copy(ies) ready for checkout`
+                        {(selectedBook || scannedBooks[0]).availableCopies > 0
+                          ? `${(selectedBook || scannedBooks[0]).availableCopies} copy(ies) ready for checkout`
                           : 'Out of Stock (Zero Copies Available)'}
                       </span>
                     </div>
@@ -1082,13 +1221,56 @@ export const CirculationPage = () => {
                     type="button"
                     onClick={() => {
                       setSelectedBook(null);
+                      setScannedBooks([]);
                       setBookSearch('');
                     }}
                     className="text-xs text-gray-500 hover:text-gray-800"
                   >
-                    Change
+                    Clear
                   </Button>
                 </div>
+
+                {/* Additional Books in Stack Display on Workbench */}
+                {scannedBooks.length > 1 && (
+                  <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-blue-900">
+                      <span>Additional Books in Lending Stack ({scannedBooks.length - 1} more)</span>
+                      <button
+                        type="button"
+                        onClick={() => setScannedBooks([(selectedBook || scannedBooks[0])])}
+                        className="text-[11px] text-gray-500 hover:text-rose-600 font-normal cursor-pointer"
+                      >
+                        Clear Extra
+                      </button>
+                    </div>
+                    <div className="space-y-1.5">
+                      {scannedBooks
+                        .filter((b) => b._id !== (selectedBook || scannedBooks[0])._id)
+                        .map((b) => (
+                          <div
+                            key={b._id}
+                            className="flex items-center justify-between p-2 rounded-lg bg-white border border-blue-150 text-xs shadow-2xs"
+                          >
+                            <span className="font-semibold text-gray-900 truncate pr-2">
+                              {b.title}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setScannedBooks((prev) =>
+                                  prev.filter((item) => item._id !== b._id)
+                                )
+                              }
+                              className="text-gray-400 hover:text-rose-600 p-0.5 cursor-pointer"
+                              title="Remove"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Conflict Warnings */}
                 {isBookAlreadyLoaned && (
@@ -1131,15 +1313,17 @@ export const CirculationPage = () => {
                       !selectedMember ||
                       isMemberCapReached ||
                       isBookAlreadyLoaned ||
-                      selectedBook.availableCopies <= 0
+                      (selectedBook || scannedBooks[0])?.availableCopies <= 0
                     }
                     className="w-full py-3 text-sm font-semibold bg-blue-700 hover:bg-blue-800 text-white rounded-xl shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSubmitting ? (
                       <span className="flex items-center justify-center gap-2">
                         <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>Processing Atomic Transaction...</span>
+                        <span>Processing Lending Transaction...</span>
                       </span>
+                    ) : scannedBooks.length > 1 ? (
+                      <span>Lend Stack ({scannedBooks.length} Books) to {selectedMember ? selectedMember.name.split(' ')[0] : 'Member'}</span>
                     ) : (
                       <span>Complete Checkout &amp; Issue Book</span>
                     )}
@@ -1597,10 +1781,11 @@ export const CirculationPage = () => {
         </div>
       )}
 
-      {/* 5. Barcode & RFID Hardware Scanner Modal */}
+      {/* 5. Book Barcode Scanner Modal */}
       {isBarcodeModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-xl max-w-md w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+            {/* Modal Header */}
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -1608,10 +1793,10 @@ export const CirculationPage = () => {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-gray-900">
-                    Barcode &amp; RFID Scanner
+                    Book Barcode Scanner
                   </h3>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Scan patron card barcode or book ISBN
+                    Scan book barcode from rack or student card to lend instantly
                   </p>
                 </div>
               </div>
@@ -1624,110 +1809,279 @@ export const CirculationPage = () => {
               </button>
             </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleBarcodeScan(scannedInput);
-              }}
-              className="space-y-4"
-            >
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                  Scan Input or Enter Code
-                </label>
-                <div className="relative">
-                  <ScanLine className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    autoFocus
-                    value={scannedInput}
-                    onChange={(e) => setScannedInput(e.target.value)}
-                    placeholder="Scan ISBN or Member ID..."
-                    className="w-full pl-9 pr-24 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition-all"
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={isProcessingScan || !scannedInput.trim()}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] py-1 px-3"
-                  >
-                    {isProcessingScan ? 'Matching...' : 'Lookup'}
-                  </Button>
+            {/* Mode Switcher Tabs */}
+            <div className="flex p-1 bg-gray-100 rounded-xl gap-1">
+              <button
+                type="button"
+                onClick={() => setScannerMode('camera')}
+                className={`flex-1 py-1.5 px-3 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+                  scannerMode === 'camera'
+                    ? 'bg-white text-blue-700 shadow-2xs'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Live Camera Scanner</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setScannerMode('manual')}
+                className={`flex-1 py-1.5 px-3 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+                  scannerMode === 'manual'
+                    ? 'bg-white text-blue-700 shadow-2xs'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                <Keyboard className="w-3.5 h-3.5" />
+                <span>USB / Manual Entry</span>
+              </button>
+            </div>
+
+            {/* Scanner Body: Camera or Manual Form */}
+            {scannerMode === 'camera' ? (
+              <CameraBarcodeScanner
+                onScan={handleBarcodeScan}
+                isProcessing={isProcessingScan}
+              />
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleBarcodeScan(scannedInput);
+                }}
+                className="space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                    Scan Input or Enter Code
+                  </label>
+                  <div className="relative">
+                    <ScanLine className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      autoFocus
+                      value={scannedInput}
+                      onChange={(e) => setScannedInput(e.target.value)}
+                      placeholder="Scan ISBN or Member ID..."
+                      className="w-full pl-9 pr-24 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition-all"
+                    />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={isProcessingScan || !scannedInput.trim()}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] py-1 px-3"
+                    >
+                      {isProcessingScan ? 'Matching...' : 'Lookup'}
+                    </Button>
+                  </div>
+                  <p className="text-[11px] text-gray-500 mt-1.5">
+                    Compatible with handheld USB / Bluetooth barcode scanners or manual typing.
+                  </p>
                 </div>
-                <p className="text-[11px] text-gray-500 mt-1.5">
-                  Compatible with handheld USB / Bluetooth barcode scanners, QR guns, or manual entry.
-                </p>
+              </form>
+            )}
+
+            {/* Live Scanner Feedback */}
+            {scanFeedback && (
+              <div
+                className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                  scanFeedback.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-rose-50 border-rose-200 text-rose-800'
+                }`}
+              >
+                {scanFeedback.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                )}
+                <span className="font-medium">{scanFeedback.message}</span>
               </div>
+            )}
 
-              {/* Live Scanner Feedback */}
-              {scanFeedback && (
-                <div
-                  className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
-                    scanFeedback.type === 'success'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-rose-50 border-rose-200 text-rose-800'
-                  }`}
-                >
-                  {scanFeedback.type === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                  )}
-                  <span className="font-medium">{scanFeedback.message}</span>
-                </div>
-              )}
-
-              {/* One-Click Quick Presets for Demo / Testing */}
-              <div className="pt-2 border-t border-gray-100">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2">
-                  Quick Demo Scan Codes
-                </p>
-                <div className="flex flex-wrap gap-1.5">
+            {/* Multi-Book Lending Stack / Queue Action Panel */}
+            {scannedBooks.length > 0 && (
+              <div className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/70 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-blue-900">
+                      Lending Stack ({scannedBooks.length} book{scannedBooks.length > 1 ? 's' : ''})
+                    </span>
+                    {selectedMember && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                        {Math.max(0, 3 - activeMemberLoans.length - scannedBooks.length)} slot(s) left
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
-                      setScannedInput('BN-MEM-001');
-                      handleBarcodeScan('BN-MEM-001');
+                      setScannedBooks([]);
+                      setSelectedBook(null);
                     }}
-                    className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-blue-50 hover:text-blue-700 text-gray-700 border border-gray-200 transition-colors"
+                    className="text-[11px] text-gray-500 hover:text-rose-600 font-semibold cursor-pointer"
                   >
-                    Card: BN-MEM-001
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScannedInput('9780262033848');
-                      handleBarcodeScan('9780262033848');
-                    }}
-                    className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-blue-50 hover:text-blue-700 text-gray-700 border border-gray-200 transition-colors"
-                  >
-                    ISBN: 9780262033848
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScannedInput('9780132350884');
-                      handleBarcodeScan('9780132350884');
-                    }}
-                    className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-blue-50 hover:text-blue-700 text-gray-700 border border-gray-200 transition-colors"
-                  >
-                    ISBN: 9780132350884
+                    Clear Stack
                   </button>
                 </div>
+
+                {/* Stacked Items List */}
+                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
+                  {scannedBooks.map((b, idx) => (
+                    <div
+                      key={b._id}
+                      className="flex items-center justify-between p-2 rounded-lg bg-white border border-blue-150 text-xs shadow-2xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0 pr-2">
+                        <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-800 font-mono font-bold text-[10px] flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-bold text-gray-900 truncate">{b.title}</p>
+                          <p className="text-[10px] text-gray-500 font-mono">
+                            Shelf: {b.shelfLocation || 'CS-01'} &bull; ISBN: {b.isbn || 'N/A'}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = scannedBooks.filter((item) => item._id !== b._id);
+                          setScannedBooks(updated);
+                          if (updated.length > 0) setSelectedBook(updated[updated.length - 1]);
+                          else setSelectedBook(null);
+                        }}
+                        className="text-gray-400 hover:text-rose-600 p-1 shrink-0 cursor-pointer"
+                        title="Remove from stack"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Checkout Execution */}
+                {selectedMember ? (
+                  <div className="pt-2 border-t border-blue-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="text-xs">
+                      <span className="text-gray-500">Lend to:</span>{' '}
+                      <span className="font-bold text-gray-900">{selectedMember.name}</span>{' '}
+                      <span className="font-mono text-gray-500">({selectedMember.memberId})</span>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isSubmitting || scannedBooks.some((b) => b.availableCopies <= 0)}
+                      onClick={handleBatchIssue}
+                      className="text-xs bg-blue-700 hover:bg-blue-800 text-white font-semibold py-1.5 px-4 shadow-xs"
+                    >
+                      {isSubmitting
+                        ? 'Issuing Books...'
+                        : `Lend All (${scannedBooks.length}) to ${selectedMember.name.split(' ')[0]} Now`}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="pt-2 border-t border-blue-200/60 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-gray-700">
+                        Assign borrower to lend {scannedBooks.length} book{scannedBooks.length > 1 ? 's' : ''}:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsBarcodeModalOpen(false)}
+                        className="text-[11px] text-blue-700 hover:underline font-semibold"
+                      >
+                        Use Main Desk &rarr;
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={modalMemberSearch}
+                        onChange={(e) => setModalMemberSearch(e.target.value)}
+                        placeholder="Search student / borrower name or ID (e.g. Sarah, BN-MEM-001)..."
+                        className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 font-sans"
+                      />
+                      {modalMemberResults.length > 0 && (
+                        <div className="mt-1 bg-white border border-gray-200 rounded-lg shadow-lg divide-y divide-gray-100 max-h-40 overflow-y-auto">
+                          {modalMemberResults.map((m) => (
+                            <button
+                              key={m._id}
+                              type="button"
+                              onClick={async () => {
+                                await handleSelectMember(m);
+                                setModalMemberSearch('');
+                              }}
+                              className="w-full text-left p-2.5 hover:bg-blue-50 text-xs flex items-center justify-between cursor-pointer"
+                            >
+                              <div>
+                                <p className="font-bold text-gray-900">{m.name}</p>
+                                <p className="text-[11px] text-gray-500 font-mono">{m.memberId} &bull; {m.email}</p>
+                              </div>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-gray-100 text-gray-700">
+                                Select
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
+            )}
 
-              <div className="pt-2 flex justify-end">
-                <Button
+            {/* One-Click Quick Presets for Demo / Testing */}
+            <div className="pt-2 border-t border-gray-100">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2">
+                Quick Demo Scan Codes
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <button
                   type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setIsBarcodeModalOpen(false)}
-                  className="text-xs"
+                  onClick={() => {
+                    setScannedInput('BN-MEM-001');
+                    handleBarcodeScan('BN-MEM-001');
+                  }}
+                  className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-blue-50 hover:text-blue-700 text-gray-700 border border-gray-200 transition-colors"
                 >
-                  Close Scanner
-                </Button>
+                  Card: BN-MEM-001
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScannedInput('9780262033848');
+                    handleBarcodeScan('9780262033848');
+                  }}
+                  className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-blue-50 hover:text-blue-700 text-gray-700 border border-gray-200 transition-colors"
+                >
+                  ISBN: 9780262033848
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScannedInput('9780132350884');
+                    handleBarcodeScan('9780132350884');
+                  }}
+                  className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-blue-50 hover:text-blue-700 text-gray-700 border border-gray-200 transition-colors"
+                >
+                  ISBN: 9780132350884
+                </button>
               </div>
-            </form>
+            </div>
+
+            <div className="pt-1 flex justify-end">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsBarcodeModalOpen(false)}
+                className="text-xs"
+              >
+                Close Scanner
+              </Button>
+            </div>
           </div>
         </div>
       )}
