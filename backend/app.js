@@ -41,7 +41,8 @@ app.use(
         !origin ||
         allowedOrigins.includes(origin) ||
         allowedOrigins.includes('*') ||
-        origin.endsWith('.trycloudflare.com')
+        origin.endsWith('.trycloudflare.com') ||
+        origin.endsWith('.vercel.app')
       ) {
         callback(null, true);
       } else {
