@@ -112,50 +112,42 @@ export const CataloguePage = () => {
     fetchStats();
   }, []);
 
-  // Fetch Books with Search, Filters, and Pagination (protected against race conditions)
-  useEffect(() => {
-    let active = true;
+  // Fetch Books with Search, Filters, and Pagination
+  const fetchBooks = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    try {
+      const params = {
+        page,
+        limit: 15,
+      };
+      if (debouncedSearch) params.search = debouncedSearch;
+      if (category !== 'All') params.category = category;
+      if (availableOnly) params.available = true;
 
-    const loadBooks = async () => {
-      try {
-        const params = {
-          page,
-          limit: 15,
-        };
-        if (debouncedSearch) params.search = debouncedSearch;
-        if (category !== 'All') params.category = category;
-        if (availableOnly) params.available = true;
-
-        const res = await bookService.getBooks(params);
-        if (active && res.success) {
-          let resultBooks = res.data.books;
-          if (sortBy === 'title') {
-            resultBooks = [...resultBooks].sort((a, b) => a.title.localeCompare(b.title));
-          } else if (sortBy === 'available') {
-            resultBooks = [...resultBooks].sort((a, b) => b.availableCopies - a.availableCopies);
-          }
-          setBooks(resultBooks);
+      const res = await bookService.getBooks(params);
+      if (res.success && res.data) {
+        let resultBooks = res.data.books || [];
+        if (sortBy === 'title') {
+          resultBooks = [...resultBooks].sort((a, b) => a.title.localeCompare(b.title));
+        } else if (sortBy === 'available') {
+          resultBooks = [...resultBooks].sort((a, b) => b.availableCopies - a.availableCopies);
+        }
+        setBooks(resultBooks);
+        if (res.data.pagination) {
           setPagination(res.data.pagination);
         }
-      } catch (err) {
-        if (active) {
-          setError(err.message || 'Failed to load books from catalogue');
-        }
-      } finally {
-        if (active) {
-          setIsLoading(false);
-        }
       }
-    };
-
-    loadBooks();
-
-    return () => {
-      active = false;
-    };
+    } catch (err) {
+      setError(err.message || 'Failed to load books from catalogue');
+    } finally {
+      setIsLoading(false);
+    }
   }, [page, debouncedSearch, category, availableOnly, sortBy]);
+
+  useEffect(() => {
+    fetchBooks();
+  }, [fetchBooks]);
 
   // Fetch 5 Canonical Featured Books
   useEffect(() => {
